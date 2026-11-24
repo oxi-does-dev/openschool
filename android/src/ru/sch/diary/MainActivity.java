@@ -7,6 +7,7 @@ import android.app.DatePickerDialog;
 import android.app.Dialog;
 import android.app.ProgressDialog;
 import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -63,6 +64,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -101,9 +103,25 @@ public final class MainActivity extends Activity {
     private int ACCENT, ACCENT2, ACCENT_SOFT;
     private int GREEN, AMBER, RED, DIVIDER, STROKE, RULE;
     private int CURRENT, MARK4, ERR_BG, ERR_STROKE;
+    private int TEAL, VIOLET, CDZ_BG;   // CDZ_BG — фон окна задания
     private int ON_ACCENT;               // текст на акцентной плашке
     private int[] SUBJECT_COLORS;
     private boolean darkTheme;
+    // Full black рисует акцент контуром, а не заливкой: кнопка остаётся
+    // чёрной, белыми становятся рамка и текст.
+    private boolean outlineAccent;
+
+    // Пользовательский акцент: 0 — цвет берётся из темы. Иначе кнопки,
+    // выбранные чипы и плашки красятся этим цветом, а не белым/синим.
+    private static final int[] ACCENT_PRESETS = {
+            0xFFFFFFFF, 0xFF8FB0D4, 0xFFB79BC4, 0xFF85B394,
+            0xFFD6A960, 0xFFD9827A, 0xFF7FB8B8, 0xFF89B4FA,
+            0xFFCBA6F7, 0xFFF5C2E7
+    };
+    private static final String[] ACCENT_NAMES = {
+            "белый", "голубой", "лиловый", "зелёный", "янтарный",
+            "красный", "бирюзовый", "синий", "фиолетовый", "розовый"
+    };
 
     private static final int[] SUBJECT_COLORS_LIGHT = {
             0xFF34577D, 0xFF2F6B4F, 0xFF9A6A22, 0xFF6F4A75,
@@ -115,9 +133,119 @@ public final class MainActivity extends Activity {
             0xFF7FB8B8, 0xFFD0919F, 0xFFC99A72
     };
 
-    private void applyPalette(boolean dark) {
-        darkTheme = dark;
-        if (dark) {
+    /**
+     * Палитры тёмных тем. Названия совпадают со значениями в настройках.
+     * Все они тёмные, светлая — только «бумага».
+     */
+    private void applyPalette(String theme) {
+        darkTheme = !"light".equals(theme);
+        outlineAccent = "black".equals(theme);
+        // В окне ЦДЗ тёмная тема должна совпадать с темой приложения.
+        CDZ_BG = 0xFF171613;
+        if ("black".equals(theme)) {
+            // Настоящий чёрный: поверхности почти не отличаются от фона,
+            // поэтому карточку видно только по белой тонкой рамке. Акцент
+            // белый и контурный (accentPlate), цветными остаются оценки.
+            BG = 0xFF000000;
+            SURFACE = 0xFF050505;
+            SURFACE2 = 0xFF0D0D0D;
+            TEXT = 0xFFFFFFFF;
+            MUTED = 0xFF9C9C9C;
+            ACCENT = 0xFFFFFFFF;
+            ACCENT2 = 0xFFFFFFFF;
+            ACCENT_SOFT = 0x14FFFFFF;
+            GREEN = 0xFF7FC58F;
+            AMBER = 0xFFE0B45C;
+            RED = 0xFFE58C84;
+            TEAL = 0xFF79C0C0;
+            VIOLET = 0xFFBE9FD0;
+            DIVIDER = 0xFF262626;
+            STROKE = 0xFFFFFFFF;
+            RULE = 0xFF3A3A3A;
+            CURRENT = 0xFF0A0A0A;
+            MARK4 = 0xFFA9D18E;
+            ERR_BG = 0xFF150808;
+            ERR_STROKE = 0xFF7A3A33;
+            ON_ACCENT = 0xFF000000;
+            // Точки предметов тоже белые: цвет остаётся только у оценок.
+            SUBJECT_COLORS = new int[]{TEXT};
+            CDZ_BG = BG;
+        } else if ("nord".equals(theme)) {
+            BG = 0xFF2E3440;
+            SURFACE = 0xFF3B4252;
+            SURFACE2 = 0xFF434C5E;
+            TEXT = 0xFFECEFF4;
+            MUTED = 0xFFAEB8C8;
+            ACCENT = 0xFF88C0D0;
+            ACCENT2 = 0xFF81A1C1;
+            ACCENT_SOFT = 0x2A88C0D0;
+            GREEN = 0xFFA3BE8C;
+            AMBER = 0xFFEBCB8B;
+            RED = 0xFFBF616A;
+            TEAL = 0xFF8FBCBB;
+            VIOLET = 0xFFB48EAD;
+            DIVIDER = 0xFF434C5E;
+            STROKE = 0xFF4C566A;
+            RULE = 0xFF4C566A;
+            CURRENT = 0xFF3B4252;
+            MARK4 = 0xFFA3BE8C;
+            ERR_BG = 0xFF3A2A2D;
+            ERR_STROKE = 0xFF6E4A50;
+            ON_ACCENT = 0xFF2E3440;
+            SUBJECT_COLORS = new int[]{ACCENT, GREEN, AMBER, VIOLET,
+                    TEAL, 0xFFD08770, 0xFFD9A38A};
+            CDZ_BG = BG;
+        } else if ("catppuccin".equals(theme)) {
+            BG = 0xFF1E1E2E;
+            SURFACE = 0xFF181825;
+            SURFACE2 = 0xFF313244;
+            TEXT = 0xFFCDD6F4;
+            MUTED = 0xFFA6ADC8;
+            ACCENT = 0xFF89B4FA;
+            ACCENT2 = 0xFFB4BEFE;
+            ACCENT_SOFT = 0x2A89B4FA;
+            GREEN = 0xFFA6E3A1;
+            AMBER = 0xFFF9E2AF;
+            RED = 0xFFF38BA8;
+            TEAL = 0xFF94E2D5;
+            VIOLET = 0xFFCBA6F7;
+            DIVIDER = 0xFF313244;
+            STROKE = 0xFF45475A;
+            RULE = 0xFF585B70;
+            CURRENT = 0xFF313244;
+            MARK4 = 0xFFA6E3A1;
+            ERR_BG = 0xFF30222A;
+            ERR_STROKE = 0xFF513245;
+            ON_ACCENT = 0xFF11111B;
+            SUBJECT_COLORS = new int[]{ACCENT, GREEN, AMBER, VIOLET,
+                    TEAL, 0xFFF5C2E7, 0xFFFAB387};
+            CDZ_BG = BG;
+        } else if ("gruvbox".equals(theme)) {
+            BG = 0xFF282828;
+            SURFACE = 0xFF32302F;
+            SURFACE2 = 0xFF3C3836;
+            TEXT = 0xFFEBDBB2;
+            MUTED = 0xFFA89984;
+            ACCENT = 0xFF83A598;
+            ACCENT2 = 0xFF8EC07C;
+            ACCENT_SOFT = 0x2A83A598;
+            GREEN = 0xFFB8BB26;
+            AMBER = 0xFFFABD2F;
+            RED = 0xFFFB4934;
+            TEAL = 0xFF8EC07C;
+            VIOLET = 0xFFD3869B;
+            DIVIDER = 0xFF3C3836;
+            STROKE = 0xFF504945;
+            RULE = 0xFF665C54;
+            CURRENT = 0xFF3C3836;
+            MARK4 = 0xFFB8BB26;
+            ERR_BG = 0xFF3C2020;
+            ERR_STROKE = 0xFF5F2B26;
+            ON_ACCENT = 0xFF282828;
+            SUBJECT_COLORS = new int[]{ACCENT, GREEN, AMBER, VIOLET,
+                    TEAL, 0xFFFB4934, 0xFFFE8019};
+            CDZ_BG = BG;
+        } else if (darkTheme) {
             BG = 0xFF171613;
             SURFACE = 0xFF201E1A;
             SURFACE2 = 0xFF2A2721;
@@ -129,6 +257,8 @@ public final class MainActivity extends Activity {
             GREEN = 0xFF85B394;
             AMBER = 0xFFD6A960;
             RED = 0xFFD9827A;
+            TEAL = 0xFF7FB8B8;
+            VIOLET = 0xFFB79BC4;
             DIVIDER = 0xFF35312A;
             STROKE = 0xFF3E392F;
             RULE = 0xFF4A4438;
@@ -138,6 +268,7 @@ public final class MainActivity extends Activity {
             ERR_STROKE = 0xFF5A3A31;
             ON_ACCENT = 0xFF171613;
             SUBJECT_COLORS = SUBJECT_COLORS_DARK;
+            CDZ_BG = BG;
         } else {
             BG = 0xFFF5EFE2;
             SURFACE = 0xFFFFFCF4;
@@ -150,6 +281,8 @@ public final class MainActivity extends Activity {
             GREEN = 0xFF2F6B4F;
             AMBER = 0xFF9A6A22;
             RED = 0xFFB0403A;
+            TEAL = 0xFF2F6B6B;
+            VIOLET = 0xFF6F4A75;
             DIVIDER = 0xFFD9CEB8;
             STROKE = 0xFFD3C7AE;
             RULE = 0xFFC9BDA6;
@@ -160,16 +293,109 @@ public final class MainActivity extends Activity {
             ON_ACCENT = 0xFFFFFFFF;
             SUBJECT_COLORS = SUBJECT_COLORS_LIGHT;
         }
+
+        // Явно выбранный акцент сильнее темы. В Full black он тоже
+        // становится заливкой, иначе от цвета осталась бы только рамка.
+        int custom = prefs.getInt("accent", 0);
+        if (custom != 0) {
+            ACCENT = custom | 0xFF000000;
+            ACCENT2 = ACCENT;
+            ACCENT_SOFT = (ACCENT & 0x00FFFFFF) | 0x2A000000;
+            ON_ACCENT = inkOn(ACCENT);
+            outlineAccent = false;
+        }
     }
 
-    /** Тема из настроек: auto следует за системой, light/dark — принудительно. */
-    private boolean resolveDark() {
+    /** Чёрный или белый текст поверх заливки — по её яркости. */
+    private static int inkOn(int color) {
+        double r = linearChannel((color >> 16) & 0xFF);
+        double g = linearChannel((color >> 8) & 0xFF);
+        double b = linearChannel(color & 0xFF);
+        // Относительная яркость sRGB. Порог 0.179 — точка, где контраст
+        // чёрного и белого текста одинаков; ниже выгоднее белый.
+        double lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        return lum > 0.179 ? 0xFF000000 : 0xFFFFFFFF;
+    }
+
+    private static double linearChannel(int v) {
+        double c = v / 255.0;
+        return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+
+    /** Тема из настроек: auto следует за системой. */
+    private String resolveTheme() {
         String mode = prefs.getString("theme", "auto");
-        if ("dark".equals(mode)) return true;
-        if ("light".equals(mode)) return false;
+        if (!"auto".equals(mode)) return mode;
         int night = getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK;
-        return night == Configuration.UI_MODE_NIGHT_YES;
+        return night == Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
+    }
+
+    private static final String[] THEME_VALUES = {
+            "auto", "light", "dark", "black", "nord", "catppuccin", "gruvbox"
+    };
+    private static final String[] THEME_LABELS = {
+            "Как в системе", "Светлая бумага", "Тёмная бумага",
+            "Full black", "Nord", "Catppuccin", "Gruvbox"
+    };
+
+    private String themeLabel() {
+        String mode = prefs.getString("theme", "auto");
+        for (int i = 0; i < THEME_VALUES.length; i++) {
+            if (THEME_VALUES[i].equals(mode)) return THEME_LABELS[i];
+        }
+        return THEME_LABELS[0];
+    }
+
+    /** Палитра для окна ЦДЗ — те же ключи, что ждёт cdz-paper.js. */
+    private String paletteJson() {
+        StringBuilder b = new StringBuilder("{");
+        colorField(b, "bg", BG);
+        colorField(b, "surface", SURFACE);
+        colorField(b, "surface2", SURFACE2);
+        colorField(b, "ink", TEXT);
+        colorField(b, "muted", MUTED);
+        colorField(b, "accent", ACCENT);
+        colorField(b, "accentBg", ACCENT);
+        colorField(b, "onAccent", ON_ACCENT);
+        colorField(b, "accentSoft", ACCENT_SOFT);
+        colorField(b, "line", STROKE);
+        colorField(b, "divider", DIVIDER);
+        colorField(b, "rule", RULE);
+        colorField(b, "current", CURRENT);
+        colorField(b, "green", GREEN);
+        colorField(b, "amber", AMBER);
+        colorField(b, "red", RED);
+        colorField(b, "teal", TEAL);
+        colorField(b, "violet", VIOLET);
+        colorField(b, "errBg", ERR_BG);
+        colorField(b, "errStroke", ERR_STROKE);
+        colorField(b, "mark", MARK4);
+        b.append('}');
+        return b.toString();
+    }
+
+    private static void colorField(StringBuilder b, String key, int argb) {
+        b.append('"').append(key).append("\":\"").append(cssColor(argb))
+                .append("\",");
+    }
+
+    private static String cssColor(int argb) {
+        int a = (argb >>> 24) & 0xFF;
+        int r = (argb >> 16) & 0xFF;
+        int g = (argb >> 8) & 0xFF;
+        int b = argb & 0xFF;
+        if (a == 0xFF) return String.format(Locale.US, "#%02X%02X%02X", r, g, b);
+        float al = Math.round(a / 255f * 1000f) / 1000f;
+        return "rgba(" + r + "," + g + "," + b + "," + al + ")";
+    }
+
+    private static int dialogOverlay(String theme) {
+        if ("black".equals(theme)) return R.style.OverlayBlack;
+        if ("nord".equals(theme)) return R.style.OverlayNord;
+        if ("catppuccin".equals(theme)) return R.style.OverlayCatppuccin;
+        if ("gruvbox".equals(theme)) return R.style.OverlayGruvbox;
+        return 0;
     }
 
     private static final String[] MONTHS = {
@@ -187,6 +413,14 @@ public final class MainActivity extends Activity {
     private static final String[] WEEKDAYS_SHORT = {
             "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"
     };
+
+    // Одна сетка на всё приложение: поля экрана, внутренние поля карточек
+    // и радиус скругления. Раньше в каждом списке были свои 12–18 dp,
+    // из-за этого карточки «плясали» по ширине текста.
+    private static final int PAD_SCREEN = 16;
+    private static final int PAD_CARD_H = 14;
+    private static final int PAD_CARD_V = 12;
+    private static final int RADIUS_CARD = 3;
 
     private static final int REQ_IMPORT = 41;
     private static final int REQ_PICK_PHOTOS = 42;
@@ -208,7 +442,7 @@ public final class MainActivity extends Activity {
     private ImageView refreshBtn;
 
     private static final int TAB_DAY = 0, TAB_WEEK = 1, TAB_HW = 2,
-            TAB_MARKS = 3, TAB_MORE = 4;
+            TAB_MARKS = 3, TAB_STATS = 4, TAB_MORE = 5;
     private int tab;
 
     private String currentDate;
@@ -226,7 +460,13 @@ public final class MainActivity extends Activity {
     private boolean marksAuth;
     private Exception marksError;
     private int marksGen;
-    private int marksDays = 14;
+    // Именованные школьные периоды. Отрицательные коды не пересекаются
+    // со старыми сохранёнными значениями в днях.
+    private static final int PERIOD_WEEK = -1;
+    private static final int PERIOD_MONTH = -2;
+    private static final int PERIOD_TRIMESTER = -3;
+    private static final int PERIOD_YEAR = 0;
+    private int marksPeriod = PERIOD_MONTH;
     private int marksView;                 // 0 оценки, 1 рейтинг, 2 итоговые
 
     private JSONArray weekData;
@@ -250,8 +490,35 @@ public final class MainActivity extends Activity {
     private boolean hwAuth;
     private Exception hwError;
     private int hwGen;
-    private int hwDays = 14;
+    private int hwPeriod = PERIOD_MONTH;
     private boolean hwPast;
+    // Статистика: отдельный набор данных, чтобы период на «Итогах»
+    // не зависел от периода на вкладке оценок.
+    private JSONArray statsMarks;
+    private JSONArray statsHw;
+    private String statsMarksFrom;
+    private String statsMarksTo;
+    private String statsHwFrom;
+    private String statsHwTo;
+    private boolean statsLoading;
+    private boolean statsAuth;
+    private Exception statsMarksError;
+    private Exception statsHwError;
+    private int statsGen;
+    // Период статистики: тот же именованный набор, что у оценок.
+    private int statsPeriod = PERIOD_MONTH;
+    private String statsSubject = "";
+    private int statsTarget = 5;
+    private int statsFuture = 3;
+    private ScrollView statsScroll;
+    private int statsScrollY;
+    private View statsCalcAnchor;
+    private boolean statsScrollToCalc;
+
+    private int hwFilter;              // 0 всё, 1 не сделано, 2 сделано
+    private ScrollView hwScroll;
+    private int hwScrollY;
+
     private JSONArray ratingData;
     private JSONObject overallRank;
     private boolean overallTried;
@@ -270,8 +537,13 @@ public final class MainActivity extends Activity {
     private String studentId = "";
     private String selectedChildId = "";
     private String selectedChildPerson = "";
+    private boolean parentAccount;
+    private String parentName = "";
+    private boolean cdzDark;
 
     private LessonDialog lessonDialog;
+    private long lastForeground;
+    private String openedDay = "";
     private ValueCallback<Uri[]> webFileCallback;
     private Typeface fontMedium;
     private Typeface fontBold;
@@ -283,13 +555,42 @@ public final class MainActivity extends Activity {
 
     // ------------------------------------------------------------- lifecycle
 
+    /**
+     * «Размер текста» в настройках умножает системный масштаб шрифта.
+     * Так можно сделать крупнее только дневник, не трогая весь телефон.
+     */
+    @Override
+    protected void attachBaseContext(Context base) {
+        Context ctx = base;
+        try {
+            float mult = base.getSharedPreferences("sch", MODE_PRIVATE)
+                    .getFloat("font_mult", 1f);
+            if (mult > 1.01f) {
+                Configuration cfg = new Configuration(
+                        base.getResources().getConfiguration());
+                float scaled = cfg.fontScale * mult;
+                cfg.fontScale = scaled > 2.0f ? 2.0f : scaled;
+                ctx = base.createConfigurationContext(cfg);
+            }
+        } catch (Exception ignored) {
+        }
+        super.attachBaseContext(ctx);
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         prefs = getSharedPreferences("sch", MODE_PRIVATE);
-        boolean dark = resolveDark();
-        applyPalette(dark);
+        String theme = resolveTheme();
+        boolean dark = !"light".equals(theme);
+        String cdzMode = prefs.getString("cdz_theme", "auto");
+        cdzDark = "dark".equals(cdzMode) || ("auto".equals(cdzMode) && dark);
+        applyPalette(theme);
         setTheme(dark ? R.style.AppThemeDark : R.style.AppTheme);
+        // Диалоги рисуются системным стилем, поэтому тему им задаём отдельно.
+        int overlay = dialogOverlay(theme);
+        if (overlay != 0) getTheme().applyStyle(overlay, true);
         super.onCreate(state);
+        getWindow().setBackgroundDrawable(new ColorDrawable(BG));
 
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
@@ -303,14 +604,21 @@ public final class MainActivity extends Activity {
         exec = Executors.newSingleThreadExecutor();
         ui = new Handler(Looper.getMainLooper());
 
-        marksDays = prefs.getInt("marksDays", 14);
-        hwDays = prefs.getInt("hwDays", 14);
+        marksPeriod = readPeriod("marksPeriod", "marksDays", 30);
+        hwPeriod = readPeriod("hwPeriod", "hwDays", 30);
+        statsPeriod = readPeriod("statsPeriod", "statsDays", 30);
+        statsTarget = prefs.getInt("statsTarget", 5);
+        statsFuture = prefs.getInt("statsFuture", 3);
+        statsSubject = prefs.getString("statsSubject", "");
+        hwFilter = prefs.getInt("hwFilter", 0);
         selectedChildId = prefs.getString("child_id", "");
         selectedChildPerson = prefs.getString("child_person", "");
         Api.selectStudent(selectedChildId, selectedChildPerson);
         String saved = prefs.getString("date", "");
         currentDate = looksLikeDate(saved) ? saved : today();
         dayData = cacheGet("day3:" + currentDate);
+        openedDay = today();
+        lastForeground = System.currentTimeMillis();
 
         if (Notify.enabled(this)) Notify.schedule(this);
 
@@ -324,6 +632,60 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        String t = today();
+        // Приложение могли оставить открытым на ночь: «сегодня» уже другое.
+        boolean rollover = !openedDay.isEmpty() && !t.equals(openedDay);
+        if (rollover) {
+            String previous = openedDay;
+            openedDay = t;
+            if (currentDate.equals(previous)) {
+                currentDate = t;
+                prefs.edit().putString("date", t).apply();
+                dayData = cacheGet("day3:" + t);
+                dayError = null;
+                dayAuth = false;
+            }
+        }
+        long now = System.currentTimeMillis();
+        boolean stale = lastForeground > 0
+                && now - lastForeground > 3 * 60 * 1000L;
+        lastForeground = now;
+        if (rollover || stale) refreshVisible(true);
+    }
+
+    /** Обновляет только открытую вкладку — остальные подтянутся при переходе. */
+    private void refreshVisible(boolean force) {
+        if (tab == TAB_DAY) scheduleDayLoad(force);
+        else if (tab == TAB_WEEK) fetchWeek(force);
+        else if (tab == TAB_HW) fetchHw(force);
+        else if (tab == TAB_MARKS) {
+            if (marksView == 0) fetchMarks(force);
+            else if (marksView == 1) fetchRating(force);
+            else fetchFinal(force);
+        } else if (tab == TAB_STATS) {
+            fetchStats(force);
+        } else {
+            fetchProfile(false);
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        // Назад — это «вернуться», а не «выбросить приложение».
+        if (tab != TAB_DAY) {
+            selectTab(TAB_DAY);
+            return;
+        }
+        if (!currentDate.equals(today())) {
+            selectDate(today());
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
     protected void onDestroy() {
         if (dayJob != null) ui.removeCallbacks(dayJob);
         ui.removeCallbacksAndMessages(null);
@@ -332,33 +694,29 @@ public final class MainActivity extends Activity {
     }
 
     private void loadFonts() {
+        // Сериф — единственный шрифт интерфейса. Файлы лежат в res/font,
+        // а не в assets: так тема задаёт android:fontFamily, и системные
+        // диалоги, списки и поля ввода тоже набираются серифом, а не
+        // Roboto по умолчанию.
         Typeface base = Typeface.DEFAULT;
         try {
-            base = new Typeface.Builder(getAssets(), "fonts/GolosText.ttf")
-                    .setWeight(500).build();
+            base = getResources().getFont(R.font.serif_regular);
         } catch (Exception ignored) {
         }
         fontMedium = base;
         try {
-            fontBold = new Typeface.Builder(getAssets(), "fonts/GolosText.ttf")
-                    .setWeight(700).build();
+            fontBold = getResources().getFont(R.font.serif_semibold);
         } catch (Exception e) {
             fontBold = Typeface.DEFAULT_BOLD;
         }
+        // Заголовковый шрифт теперь тот же: разница только в кегле и
+        // насыщенности, поэтому третьей гарнитуры в APK нет.
+        fontSerif = fontMedium;
+        fontSerifBold = fontBold;
         try {
-            fontSerif = Typeface.createFromAsset(getAssets(),
-                    "fonts/PTSerif-Regular.ttf");
-            fontSerifBold = Typeface.createFromAsset(getAssets(),
-                    "fonts/PTSerif-Bold.ttf");
+            fontHand = getResources().getFont(R.font.caveat);
         } catch (Exception e) {
-            fontSerif = base;
-            fontSerifBold = fontBold;
-        }
-        try {
-            fontHand = new Typeface.Builder(getAssets(), "fonts/Caveat.ttf")
-                    .setWeight(600).build();
-        } catch (Exception e) {
-            fontHand = fontSerif;
+            fontHand = fontBold;
         }
     }
 
@@ -374,12 +732,16 @@ public final class MainActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(18), dp(10), dp(10), dp(8));
+        bar.setPadding(dp(PAD_SCREEN), dp(10), dp(10), dp(8));
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         appTitle = tvSerif("Дневник", 22, TEXT, true);
+        appTitle.setSingleLine(true);
+        appTitle.setEllipsize(TextUtils.TruncateAt.END);
         appSub = tv("", 11, MUTED, false);
+        appSub.setSingleLine(true);
+        appSub.setEllipsize(TextUtils.TruncateAt.END);
         titles.addView(appTitle);
         titles.addView(appSub);
         bar.addView(titles, new LinearLayout.LayoutParams(
@@ -395,6 +757,7 @@ public final class MainActivity extends Activity {
                 else if (tab == TAB_WEEK) fetchWeek(true);
                 else if (tab == TAB_HW) fetchHw(true);
                 else if (tab == TAB_MARKS) fetchMarks(true);
+                else if (tab == TAB_STATS) fetchStats(true);
                 else fetchProfile(true);
             }
         });
@@ -425,7 +788,7 @@ public final class MainActivity extends Activity {
         navBar = new LinearLayout(this);
         navBar.setOrientation(LinearLayout.HORIZONTAL);
         navBar.setBackgroundColor(BG);
-        navBar.setPadding(dp(14), dp(2), dp(14), dp(8));
+        navBar.setPadding(dp(8), dp(3), dp(8), dp(10));
         root.addView(navBar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -438,6 +801,7 @@ public final class MainActivity extends Activity {
         navBar.addView(navItem(R.drawable.ic_week, "Неделя", TAB_WEEK));
         navBar.addView(navItem(R.drawable.ic_homework, "ДЗ", TAB_HW));
         navBar.addView(navItem(R.drawable.ic_star, "Оценки", TAB_MARKS));
+        navBar.addView(navItem(R.drawable.ic_stats, "Итоги", TAB_STATS));
         navBar.addView(navItem(R.drawable.ic_more, "Ещё", TAB_MORE));
     }
 
@@ -448,21 +812,23 @@ public final class MainActivity extends Activity {
         LinearLayout item = new LinearLayout(this);
         item.setOrientation(LinearLayout.VERTICAL);
         item.setGravity(Gravity.CENTER);
-        item.setPadding(0, dp(7), 0, dp(3));
+        item.setPadding(0, dp(8), 0, dp(4));
         item.setClickable(true);
         item.setBackground(rippleBg(0x00000000, 8));
 
-        ImageView ic = icon(iconRes, color, 20);
+        ImageView ic = icon(iconRes, color, 22);
         item.addView(ic);
-        TextView t = tvSans(label, 10, color, sel);
+        TextView t = tvSans(label, 11, color, sel);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, dp(2), 0, 0);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
         item.addView(t);
 
         View underline = new View(this);
         underline.setBackgroundColor(sel ? TEXT : 0x00000000);
-        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(dp(20), dp(2));
-        ulp.topMargin = dp(3);
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(dp(22), dp(2));
+        ulp.topMargin = dp(4);
         item.addView(underline, ulp);
 
         item.setOnClickListener(new View.OnClickListener() {
@@ -484,7 +850,8 @@ public final class MainActivity extends Activity {
         if (tab == TAB_DAY) {
             appTitle.setText("Дневник");
             String sub = prettyTitle(currentDate);
-            if (!studentClass.isEmpty()) sub += "  ·  " + studentClass;
+            if (parentAccount && !studentName.isEmpty()) sub += "  ·  " + studentName;
+            else if (!studentClass.isEmpty()) sub += "  ·  " + studentClass;
             appSub.setText(sub);
         } else if (tab == TAB_WEEK) {
             appTitle.setText("Неделя");
@@ -493,11 +860,14 @@ public final class MainActivity extends Activity {
         } else if (tab == TAB_HW) {
             appTitle.setText("Домашнее задание");
             appSub.setText(hwPast
-                    ? "прошедшие · " + hwDays + " дней"
-                    : "с завтра на " + hwDays + " дней");
+                    ? "назад · " + periodLabel(hwPeriod)
+                    : "вперёд · " + periodLabel(hwPeriod));
         } else if (tab == TAB_MARKS) {
             appTitle.setText("Оценки");
-            appSub.setText("за последние " + marksDays + " дней");
+            appSub.setText(periodLabel(marksPeriod));
+        } else if (tab == TAB_STATS) {
+            appTitle.setText("Итоги");
+            appSub.setText(statsPeriodLabel() + " · оценки и домашнее задание");
         } else {
             appTitle.setText("Ещё");
             String sub = studentClass.isEmpty() ? "МЭШ" : studentClass;
@@ -529,6 +899,12 @@ public final class MainActivity extends Activity {
             if (marksData == null && marksError == null && !marksAuth && !marksLoading) {
                 fetchMarks(false);
             }
+        } else if (tab == TAB_STATS) {
+            host.addView(buildStats());
+            if (statsMarks == null && statsHw == null && statsMarksError == null
+                    && statsHwError == null && !statsAuth && !statsLoading) {
+                fetchStats(false);
+            }
         } else {
             host.addView(buildMore());
             if (profileData == null && profileError == null && !profileLoading) {
@@ -555,7 +931,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(12), dp(2), dp(12), dp(28));
+        content.setPadding(dp(PAD_SCREEN), dp(2), dp(PAD_SCREEN), dp(28));
 
         if (dayAuth && dayData == null) {
             content.addView(authCard("Нужен вход в МЭШ",
@@ -568,6 +944,11 @@ public final class MainActivity extends Activity {
             content.addView(skeletonDay());
         } else {
             if (dayAuth) content.addView(authBanner());
+            if (dayError != null) {
+                content.addView(staleBanner("day3:" + currentDate, new Runnable() {
+                    @Override public void run() { scheduleDayLoad(true); }
+                }));
+            }
             renderDay(content, dayData);
         }
 
@@ -644,6 +1025,8 @@ public final class MainActivity extends Activity {
 
         TextView month = tv(monthLabel(), 15, TEXT, true);
         month.setGravity(Gravity.CENTER);
+        month.setSingleLine(true);
+        month.setEllipsize(TextUtils.TruncateAt.END);
         month.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { pickDate(); }
         });
@@ -659,14 +1042,27 @@ public final class MainActivity extends Activity {
         row.addView(next, new LinearLayout.LayoutParams(dp(40), dp(40)));
 
         if (!currentDate.equals(today())) {
-            TextView t = tv("Сегодня", 12, ACCENT, true);
-            t.setPadding(dp(12), dp(7), dp(12), dp(7));
-            t.setBackground(roundBg(ACCENT_SOFT, 20, 0));
-            t.setClickable(true);
-            t.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { selectDate(today()); }
-            });
-            row.addView(t);
+            if (tight()) {
+                // Текстовая кнопка съедала место у названия месяца.
+                ImageView cal = icon(R.drawable.ic_calendar, ACCENT, 18);
+                cal.setPadding(dp(10), dp(10), dp(10), dp(10));
+                cal.setBackground(rippleBg(ACCENT_SOFT, 20));
+                cal.setContentDescription("Вернуться к сегодняшнему дню");
+                cal.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { selectDate(today()); }
+                });
+                row.addView(cal, new LinearLayout.LayoutParams(dp(40), dp(40)));
+            } else {
+                TextView t = tv("Сегодня", 12, ACCENT, true);
+                t.setSingleLine(true);
+                t.setPadding(dp(12), dp(7), dp(12), dp(7));
+                t.setBackground(roundBg(ACCENT_SOFT, 20, 0));
+                t.setClickable(true);
+                t.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { selectDate(today()); }
+                });
+                row.addView(t);
+            }
         }
         return row;
     }
@@ -776,7 +1172,7 @@ public final class MainActivity extends Activity {
         pill.setOrientation(LinearLayout.HORIZONTAL);
         pill.setGravity(Gravity.CENTER_VERTICAL);
         pill.setPadding(dp(12), dp(7), dp(12), dp(7));
-        pill.setBackground(roundBg(SURFACE2, 3, STROKE));
+        pill.setBackground(roundBg(SURFACE2, RADIUS_CARD, STROKE));
 
         View dot = new View(this);
         dot.setBackground(roundBg(dotColor, 4, 0));
@@ -785,6 +1181,8 @@ public final class MainActivity extends Activity {
         pill.addView(dot, dlp);
 
         TextView t = tv(text, 12, TEXT, false);
+        t.setMaxLines(2);
+        t.setEllipsize(TextUtils.TruncateAt.END);
         pill.addView(t);
 
         LinearLayout wrap = new LinearLayout(this);
@@ -818,6 +1216,25 @@ public final class MainActivity extends Activity {
 
     }
 
+    /** Полное ДЗ этого урока (с материалами и ЦДЗ), если оно есть в дне. */
+    private JSONObject homeworkFor(JSONObject lesson) {
+        JSONArray hws = dayData == null ? null : dayData.optJSONArray("homeworks");
+        if (hws == null) return null;
+        String subject = subjectOf(lesson).trim();
+        String end = Api.s(lesson, "end");
+        JSONObject fallback = null;
+        for (int i = 0; i < hws.length(); i++) {
+            JSONObject h = hws.optJSONObject(i);
+            if (h == null) continue;
+            String subj = Api.s(h, "subject").trim();
+            if (subject.isEmpty() || !subj.equalsIgnoreCase(subject)) continue;
+            String lt = Api.s(h, "lesson_time");
+            if (!end.isEmpty() && end.equals(lt)) return h;
+            if (fallback == null) fallback = h;
+        }
+        return fallback;
+    }
+
     private View lessonCard(final JSONObject l) {
         boolean current = false;
         if (currentDate.equals(today())) {
@@ -828,10 +1245,10 @@ public final class MainActivity extends Activity {
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setPadding(dp(12), dp(11), dp(12), dp(11));
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
         card.setBackground(current
-                ? roundBg(CURRENT, 2, ACCENT)
-                : roundBg(SURFACE, 2, STROKE));
+                ? roundBg(CURRENT, RADIUS_CARD, ACCENT)
+                : roundBg(SURFACE, RADIUS_CARD, STROKE));
         card.setClickable(true);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -846,13 +1263,14 @@ public final class MainActivity extends Activity {
         timeCol.setOrientation(LinearLayout.VERTICAL);
         timeCol.setPadding(0, dp(1), dp(6), 0);
         TextView begin = tv(Api.s(l, "begin"), 13, current ? ACCENT : TEXT, true);
-        begin.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        begin.setSingleLine(true);
         String endTime = Api.s(l, "end");
         TextView end = tv(endTime.isEmpty() ? "" : "до " + endTime, 9, MUTED, false);
-        end.setTypeface(Typeface.MONOSPACE);
+        end.setSingleLine(true);
         timeCol.addView(begin);
         timeCol.addView(end);
-        card.addView(timeCol, new LinearLayout.LayoutParams(dp(64),
+        card.addView(timeCol, new LinearLayout.LayoutParams(
+                Math.max(dp(64), textColWidth(begin, end)),
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout body = new LinearLayout(this);
@@ -867,14 +1285,16 @@ public final class MainActivity extends Activity {
         head.addView(subject, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        JSONArray marks = l.optJSONArray("marks");
-        if (marks != null) {
-            for (int i = 0; i < marks.length(); i++) {
-                String v = Api.str(marks.opt(i));
-                if (!v.isEmpty()) head.addView(markChip(v));
-            }
+        java.util.List<View> chips = markChips(l.optJSONArray("marks"));
+        if (tight() && !chips.isEmpty()) {
+            body.addView(head);
+            LinearLayout flow = chipFlow(chips);
+            flow.setPadding(0, dp(4), 0, 0);
+            body.addView(flow);
+        } else {
+            for (int i = 0; i < chips.size(); i++) head.addView(chips.get(i));
+            body.addView(head);
         }
-        body.addView(head);
 
         String topic = Api.s(l, "topic").trim();
         if (!topic.isEmpty() && !topic.equalsIgnoreCase(subjectOf(l))) {
@@ -905,10 +1325,12 @@ public final class MainActivity extends Activity {
             body.addView(tag("замена", AMBER, soft(AMBER)));
         }
 
+        final JSONObject fullHw = homeworkFor(l);
         String hw = Api.s(l, "homework").trim();
         if (!hw.isEmpty()) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(0, dp(7), 0, 0);
             row.addView(tag("ДЗ", AMBER, soft(AMBER)));
             TextView t = tv(hw, 13, AMBER, false);
@@ -917,7 +1339,38 @@ public final class MainActivity extends Activity {
             t.setPadding(dp(6), 0, 0, 0);
             row.addView(t, new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            if (fullHw != null) {
+                // В карточке дня ДЗ было только текстом: подробности
+                // (файлы, материалы, ЦДЗ) открывались лишь на вкладке ДЗ.
+                row.setClickable(true);
+                row.setBackground(rippleBg(0x00000000, 2));
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        showHomeworkDetails(fullHw);
+                    }
+                });
+                if (!tight()) {
+                    row.addView(icon(R.drawable.ic_chevron, MUTED, 14));
+                }
+            }
             body.addView(row);
+        }
+
+        JSONObject digital = fullHw == null ? null : firstDigital(fullHw);
+        if (digital != null) {
+            final String entry = Api.s(fullHw, "entry");
+            final String uuid = Api.s(digital, "uuid");
+            final String title = Api.s(digital, "title");
+            View go = gradientButton(
+                    title.isEmpty() ? "Пройти ЦДЗ" : "Пройти  ·  " + title,
+                    R.drawable.ic_play, new Runnable() {
+                        @Override public void run() { openCdz(entry, uuid, title); }
+                    });
+            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            glp.topMargin = dp(7);
+            body.addView(go, glp);
         }
 
         card.addView(body, new LinearLayout.LayoutParams(
@@ -928,8 +1381,8 @@ public final class MainActivity extends Activity {
     private View extraCard(final JSONObject l) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setPadding(dp(12), dp(10), dp(12), dp(10));
-        card.setBackground(roundBg(SURFACE, 3, STROKE));
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+        card.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
         card.setClickable(true);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -941,14 +1394,15 @@ public final class MainActivity extends Activity {
 
         LinearLayout timeCol = new LinearLayout(this);
         timeCol.setOrientation(LinearLayout.VERTICAL);
-        TextView begin = tv(Api.s(l, "begin"), 12, TEXT, true);
-        begin.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        TextView begin = tv(Api.s(l, "begin"), 13, TEXT, true);
+        begin.setSingleLine(true);
         String endTime = Api.s(l, "end");
         TextView end = tv(endTime.isEmpty() ? "" : "до " + endTime, 9, MUTED, false);
-        end.setTypeface(Typeface.MONOSPACE);
+        end.setSingleLine(true);
         timeCol.addView(begin);
         timeCol.addView(end);
-        card.addView(timeCol, new LinearLayout.LayoutParams(dp(64),
+        card.addView(timeCol, new LinearLayout.LayoutParams(
+                Math.max(dp(64), textColWidth(begin, end)),
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout body = new LinearLayout(this);
@@ -983,8 +1437,8 @@ public final class MainActivity extends Activity {
     private View homeworkCard(final JSONObject h) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(14), dp(12), dp(14), dp(12));
-        card.setBackground(roundBg(SURFACE, 2, STROKE));
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+        card.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
         card.setClickable(true);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1009,10 +1463,14 @@ public final class MainActivity extends Activity {
         head.addView(s, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        if (Api.b(h, "done")) {
-            ImageView check = icon(R.drawable.ic_check, GREEN, 16);
-            head.addView(check);
-        }
+        head.addView(hwDoneBox(h, new Runnable() {
+            @Override public void run() {
+                if (tab == TAB_HW) {
+                    if (hwScroll != null) hwScrollY = hwScroll.getScrollY();
+                    renderTab();
+                }
+            }
+        }), new LinearLayout.LayoutParams(dp(28), dp(28)));
         card.addView(head);
 
         String text = Api.s(h, "text").trim();
@@ -1023,29 +1481,41 @@ public final class MainActivity extends Activity {
         body.setPadding(0, dp(4), 0, 0);
         card.addView(body);
 
-        LinearLayout meta = new LinearLayout(this);
-        meta.setOrientation(LinearLayout.HORIZONTAL);
-        meta.setPadding(0, dp(7), 0, 0);
+        java.util.List<View> metaItems = new java.util.ArrayList<>();
 
         String lt = Api.s(h, "lesson_time");
         String ls = Api.s(h, "lesson_start");
         if (!lt.isEmpty()) {
             String when = ls.isEmpty() ? "до " + lt : "урок " + ls + "–" + lt;
-            meta.addView(tag(when, MUTED, SURFACE2));
+            metaItems.add(tag(when, MUTED, SURFACE2));
         }
 
         int files = 0;
         JSONArray fa = h.optJSONArray("files");
         if (fa != null) files = fa.length();
         int nMat = h.optInt("attachments", 0) + h.optInt("materials", 0);
-        if (nMat > 0) meta.addView(tag(nMat + " " + plural(nMat, "материал",
+        if (nMat > 0) metaItems.add(tag(nMat + " " + plural(nMat, "материал",
                 "материала", "материалов"), MUTED, SURFACE2));
-        if (files > 0) meta.addView(tag(files + " " + plural(files, "файл",
+        if (files > 0) metaItems.add(tag(files + " " + plural(files, "файл",
                 "файла", "файлов"), MUTED, SURFACE2));
         if (Api.b(h, "has_teacher_answer")) {
-            meta.addView(tag("ответ учителя", GREEN, soft(GREEN)));
+            metaItems.add(tag("ответ учителя", GREEN, soft(GREEN)));
         }
-        if (meta.getChildCount() > 0) card.addView(meta);
+        if (!metaItems.isEmpty()) {
+            if (tight()) {
+                LinearLayout flow = chipFlow(metaItems);
+                flow.setPadding(0, dp(7), 0, 0);
+                card.addView(flow);
+            } else {
+                LinearLayout meta = new LinearLayout(this);
+                meta.setOrientation(LinearLayout.HORIZONTAL);
+                meta.setPadding(0, dp(7), 0, 0);
+                for (int i = 0; i < metaItems.size(); i++) {
+                    meta.addView(metaItems.get(i));
+                }
+                card.addView(meta);
+            }
+        }
 
         final JSONObject cdz = firstDigital(h);
         if (cdz != null) {
@@ -1093,28 +1563,24 @@ public final class MainActivity extends Activity {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
 
-        LinearLayout views = new LinearLayout(this);
-        views.setOrientation(LinearLayout.HORIZONTAL);
-        views.setPadding(dp(14), dp(4), dp(14), dp(4));
-        views.addView(hwViewChip("Актуальные", false));
-        views.addView(hwViewChip("Прошедшие", true));
-        page.addView(views);
-
-        LinearLayout periods = new LinearLayout(this);
-        periods.setOrientation(LinearLayout.HORIZONTAL);
-        periods.setPadding(dp(14), dp(0), dp(14), dp(8));
-        periods.addView(hwPeriodChip("7 дней", 7));
-        periods.addView(hwPeriodChip("14 дней", 14));
-        periods.addView(hwPeriodChip("30 дней", 30));
-        page.addView(periods);
+        page.addView(hwFilterBar());
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
+        hwScroll = scroll;
+        scroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+            @Override public void onScrollChange(View v, int x, int y, int ox, int oy) {
+                hwScrollY = y;
+            }
+        });
+        scroll.post(new Runnable() {
+            @Override public void run() { scrollToSaved(hwScroll, hwScrollY); }
+        });
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(12), dp(2), dp(12), dp(28));
+        content.setPadding(dp(PAD_SCREEN), dp(2), dp(PAD_SCREEN), dp(28));
 
         if (hwAuth && hwData == null) {
             content.addView(authCard("Нужен вход в МЭШ",
@@ -1127,6 +1593,12 @@ public final class MainActivity extends Activity {
             content.addView(skeletonMarks());
         } else {
             if (hwAuth) content.addView(authBanner());
+            if (hwError != null && hwFrom != null && hwTo != null) {
+                content.addView(staleBanner("hw3:" + hwFrom + ":" + hwTo,
+                        new Runnable() {
+                            @Override public void run() { fetchHw(true); }
+                        }));
+            }
             renderHomework(content, hwData);
         }
 
@@ -1136,58 +1608,116 @@ public final class MainActivity extends Activity {
         return page;
     }
 
-    private View hwViewChip(String label, final boolean past) {
-        boolean sel = hwPast == past;
-        TextView t = tv(label, 13, sel ? ON_ACCENT : TEXT, sel);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(16), dp(8), dp(16), dp(8));
-        t.setBackground(sel ? roundBg(ACCENT, 3, 0)
-                : roundBg(SURFACE, 3, STROKE));
-        t.setClickable(true);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.rightMargin = dp(8);
-        t.setLayoutParams(lp);
-        t.setOnClickListener(new View.OnClickListener() {
+    // Три фильтра ДЗ — в одну строку: три ряда чипов занимали пол-экрана.
+    private View hwFilterBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setPadding(dp(12), dp(4), dp(12), dp(8));
+
+        final TextView viewBtn = hwDropdownButton(
+                hwPast ? "Прошедшие" : "Актуальные");
+        final TextView daysBtn = hwDropdownButton(periodLabel(hwPeriod));
+        final TextView filterBtn = hwDropdownButton(hwFilter == 1 ? "Не сделано"
+                : hwFilter == 2 ? "Сделано" : "Все");
+
+        viewBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (hwPast == past) return;
-                hwPast = past;
-                hwData = null;
-                hwFrom = null;
-                hwTo = null;
-                hwError = null;
-                hwAuth = false;
-                renderTab();
-                fetchHw(true);
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Показывать задания")
+                        .setSingleChoiceItems(
+                                new String[]{"Актуальные", "Прошедшие"},
+                                hwPast ? 1 : 0,
+                                new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int which) {
+                                d.dismiss();
+                                boolean past = which == 1;
+                                if (hwPast == past) return;
+                                hwPast = past;
+                                hwData = null;
+                                hwFrom = null;
+                                hwTo = null;
+                                hwError = null;
+                                hwAuth = false;
+                                hwScrollY = 0;
+                                fetchHw(true);
+                            }
+                        })
+                        .setNegativeButton("Отмена", null)
+                        .show();
             }
         });
-        return t;
+
+        daysBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final int[] values = {PERIOD_WEEK, PERIOD_MONTH, PERIOD_TRIMESTER};
+                String[] labels = {"Неделя", "Месяц", "Триместр"};
+                int checked = hwPeriod == PERIOD_WEEK ? 0
+                        : hwPeriod == PERIOD_TRIMESTER ? 2 : 1;
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Период")
+                        .setSingleChoiceItems(labels, checked,
+                                new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int which) {
+                                d.dismiss();
+                                int period = values[which];
+                                if (hwPeriod == period) return;
+                                hwPeriod = period;
+                                prefs.edit().putInt("hwPeriod", period).apply();
+                                hwData = null;
+                                hwError = null;
+                                hwAuth = false;
+                                hwScrollY = 0;
+                                fetchHw(true);
+                            }
+                        })
+                        .setNegativeButton("Отмена", null)
+                        .show();
+            }
+        });
+
+        filterBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Отметка")
+                        .setSingleChoiceItems(
+                                new String[]{"Все", "Не сделано", "Сделано"},
+                                hwFilter,
+                                new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int which) {
+                                d.dismiss();
+                                if (hwFilter == which) return;
+                                hwFilter = which;
+                                prefs.edit().putInt("hwFilter", which).apply();
+                                hwScrollY = 0;
+                                renderTab();
+                            }
+                        })
+                        .setNegativeButton("Отмена", null)
+                        .show();
+            }
+        });
+
+        TextView[] buttons = {viewBtn, daysBtn, filterBtn};
+        for (int i = 0; i < buttons.length; i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) lp.leftMargin = dp(6);
+            bar.addView(buttons[i], lp);
+        }
+        return bar;
     }
 
-    private View hwPeriodChip(String label, final int days) {
-        boolean sel = hwDays == days;
-        TextView t = tv(label, 12, sel ? ON_ACCENT : TEXT, sel);
+    private TextView hwDropdownButton(String label) {
+        TextView t = tv(label + "  ›", 11, TEXT, false);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(14), dp(7), dp(14), dp(7));
-        t.setBackground(sel ? roundBg(ACCENT, 3, 0)
-                : roundBg(SURFACE, 3, STROKE));
+        t.setSingleLine(true);
+        t.setMaxLines(1);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setMinHeight(dp(40));
+        t.setPadding(dp(8), dp(9), dp(8), dp(9));
+        t.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
         t.setClickable(true);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.rightMargin = dp(8);
-        t.setLayoutParams(lp);
-        t.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (hwDays == days) return;
-                hwDays = days;
-                prefs.edit().putInt("hwDays", days).apply();
-                hwData = null;
-                hwError = null;
-                hwAuth = false;
-                renderTab();
-                fetchHw(true);
-            }
-        });
+        t.setContentDescription(label + ": нажмите, чтобы выбрать");
         return t;
     }
 
@@ -1205,25 +1735,186 @@ public final class MainActivity extends Activity {
             content.addView(emptyCard(
                     hwPast ? "Прошедших заданий нет" : "Домашних заданий нет",
                     hwPast
-                            ? "За последние " + hwDays + " дней ничего не было"
-                            : "Начиная с завтрашнего дня ничего не задано"));
+                            ? "За выбранный период ничего не было"
+                            : "На выбранный период ничего не задано"));
+            return;
+        }
+
+        content.addView(hwProgressCard(items));
+
+        JSONArray shown = new JSONArray();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject h = items.optJSONObject(i);
+            if (h != null && hwMatchesFilter(h)) shown.put(h);
+        }
+        if (shown.length() == 0) {
+            if (hwFilter == 1) {
+                content.addView(emptyCard("Всё сделано",
+                        "Среди этих заданий невыполненных нет"));
+            } else if (hwFilter == 2) {
+                content.addView(emptyCard("Пока ничего не отмечено",
+                        "Нажми на квадрат в карточке задания"));
+            } else {
+                content.addView(emptyCard("Пусто", "Заданий за этот период нет"));
+            }
             return;
         }
 
         String lastDate = null;
-        for (int i = 0; i < items.length(); i++) {
-            JSONObject h = items.optJSONObject(i);
+        for (int i = 0; i < shown.length(); i++) {
+            JSONObject h = shown.optJSONObject(i);
             if (h == null) continue;
             String date = Api.s(h, "date");
             if (!date.equals(lastDate)) {
                 lastDate = date;
-                int n = countOnDate(items, date);
+                int n = countOnDate(shown, date);
                 content.addView(sectionHeader(
                         hwDateLabel(date).toUpperCase(Locale.ROOT)
                                 + (n > 0 ? "  ·  " + n : ""), 0));
             }
             content.addView(homeworkCard(h));
         }
+    }
+
+    private boolean hwMatchesFilter(JSONObject h) {
+        if (hwFilter == 1) return !hwDone(h);
+        if (hwFilter == 2) return hwDone(h);
+        return true;
+    }
+
+
+    // ------------------------------------------------------------- отметки о ДЗ
+
+    // В МЭШ есть is_done, но он обновляется не всегда и не для всех типов
+    // заданий. Поэтому галочка — локальная: она хранится на телефоне и
+    // перекрывает ответ школы.
+    private String hwDoneKey(JSONObject h) {
+        String id = Api.s(h, "entry");
+        if (id.isEmpty()) id = Integer.toHexString(Api.s(h, "text").hashCode());
+        return Api.s(h, "date") + "|" + Api.s(h, "subject") + "|"
+                + Api.s(h, "lesson_time") + "|" + id;
+    }
+
+    private boolean hwDone(JSONObject h) {
+        String key = "hwdone:" + hwDoneKey(h);
+        if (prefs.contains(key)) return prefs.getBoolean(key, false);
+        return Api.b(h, "done");
+    }
+
+    private boolean hwToggleDone(JSONObject h) {
+        String key = "hwdone:" + hwDoneKey(h);
+        boolean done = !hwDone(h);
+        prefs.edit().putBoolean(key, done).apply();
+        return done;
+    }
+
+    private View hwDoneBox(final JSONObject h, final Runnable after) {
+        final FrameLayout box = new FrameLayout(this);
+        box.setClickable(true);
+        box.setFocusable(true);
+        final ImageView check = new ImageView(this);
+        check.setImageResource(R.drawable.ic_check);
+        check.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        check.setPadding(dp(5), dp(5), dp(5), dp(5));
+        box.addView(check, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        final Runnable paint = new Runnable() {
+            @Override public void run() {
+                boolean done = hwDone(h);
+                box.setBackground(roundBg(done ? soft(GREEN) : SURFACE2, 4,
+                        done ? GREEN : STROKE));
+                check.setColorFilter(done ? GREEN : 0x00000000);
+                box.setContentDescription(done ? "Сделано" : "Не сделано");
+            }
+        };
+        paint.run();
+
+        box.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                hwToggleDone(h);
+                paint.run();
+                if (after != null) after.run();
+            }
+        });
+        return box;
+    }
+
+    private View hwProgressCard(JSONArray items) {
+        int total = 0, done = 0, overdue = 0, todayLeft = 0, tomorrowLeft = 0;
+        String today = today();
+        String tomorrow = shiftDate(today, 1);
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject h = items.optJSONObject(i);
+            if (h == null) continue;
+            total++;
+            String date = Api.s(h, "date");
+            if (hwDone(h)) {
+                done++;
+            } else {
+                if (date.compareTo(today) < 0) overdue++;
+                else if (date.equals(today)) todayLeft++;
+                else if (date.equals(tomorrow)) tomorrowLeft++;
+            }
+        }
+        int left = total - done;
+        int percent = total > 0 ? Math.round(done * 100f / total) : 0;
+        int color = percent >= 80 ? GREEN : percent >= 50 ? AMBER : RED;
+
+        LinearLayout card = card(SURFACE);
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(tv("Сделано", 14, TEXT, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView val = tv(done + " / " + total, 18, color, true);
+        top.addView(val);
+        card.addView(top);
+
+        card.addView(percentBar(percent, color));
+        TextView pct = tv(percent + "%" + (left > 0
+                ? "  ·  осталось " + left : "  ·  всё готово"), 11, MUTED, false);
+        pct.setPadding(0, dp(2), 0, dp(6));
+        card.addView(pct);
+
+        java.util.List<View> tags = new java.util.ArrayList<>();
+        if (overdue > 0) {
+            tags.add(tag("просрочено " + overdue, RED, soft(RED)));
+        }
+        if (todayLeft > 0) {
+            tags.add(tag("сегодня " + todayLeft, ACCENT, soft(ACCENT)));
+        }
+        if (tomorrowLeft > 0) {
+            tags.add(tag("завтра " + tomorrowLeft, ACCENT, soft(ACCENT)));
+        }
+        if (left > 0) {
+            tags.add(tag("не сделано " + left, AMBER, soft(AMBER)));
+        } else {
+            tags.add(tag("всё сделано", GREEN, soft(GREEN)));
+        }
+        card.addView(chipFlow(tags));
+        return card;
+    }
+
+    private View percentBar(int percent, int color) {
+        ProgressBar pb = new ProgressBar(this, null,
+                android.R.attr.progressBarStyleHorizontal);
+        pb.setMax(100);
+        pb.setProgress(Math.max(0, Math.min(100, percent)));
+        pb.setProgressTintList(ColorStateList.valueOf(color));
+        pb.setProgressBackgroundTintList(ColorStateList.valueOf(SURFACE2));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(7));
+        lp.topMargin = dp(8);
+        pb.setLayoutParams(lp);
+        return pb;
+    }
+
+    private void scrollToSaved(ScrollView sv, int y) {
+        if (sv != null) sv.scrollTo(0, Math.max(0, y));
     }
 
     private int countOnDate(JSONArray items, String date) {
@@ -1245,10 +1936,12 @@ public final class MainActivity extends Activity {
     }
 
     private void fetchHw(boolean force) {
+        final int days = periodDays(hwPeriod);
+        // «Неделя назад» — это 7 дней включая сегодня, а не 8.
         final String from = hwPast
-                ? shiftDate(today(), -hwDays) : shiftDate(today(), 1);
+                ? shiftDate(today(), -(days - 1)) : shiftDate(today(), 1);
         final String to = hwPast
-                ? today() : shiftDate(today(), hwDays);
+                ? today() : shiftDate(today(), days);
 
         if (!force && hwData != null && from.equals(hwFrom) && to.equals(hwTo)) {
             return;
@@ -1324,21 +2017,17 @@ public final class MainActivity extends Activity {
             fetchRating(false);
         }
 
-        LinearLayout views = new LinearLayout(this);
-        views.setOrientation(LinearLayout.HORIZONTAL);
-        views.setPadding(dp(14), dp(4), dp(14), dp(6));
+        LinearLayout views = chipStrip(page);
         views.addView(viewChip("Оценки", 0));
         views.addView(viewChip("По предметам", 2));
         views.addView(viewChip("Рейтинг", 1));
-        page.addView(views);
 
         if (marksView == 0) {
-            LinearLayout periods = new LinearLayout(this);
-            periods.setOrientation(LinearLayout.HORIZONTAL);
-            periods.setPadding(dp(14), dp(0), dp(14), dp(8));
-            periods.addView(periodChip("14 дней", 14));
-            periods.addView(periodChip("30 дней", 30));
-            page.addView(periods);
+            LinearLayout periods = chipStrip(page);
+            periods.addView(marksPeriodChip("Неделя", PERIOD_WEEK));
+            periods.addView(marksPeriodChip("Месяц", PERIOD_MONTH));
+            periods.addView(marksPeriodChip("Триместр", PERIOD_TRIMESTER));
+            periods.addView(marksPeriodChip("Год", PERIOD_YEAR));
         }
 
         ScrollView scroll = new ScrollView(this);
@@ -1347,7 +2036,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(12), dp(2), dp(12), dp(28));
+        content.setPadding(dp(PAD_SCREEN), dp(2), dp(PAD_SCREEN), dp(28));
 
         if (marksView == 2) {
             if (finalAuth && finalData == null) {
@@ -1362,6 +2051,13 @@ public final class MainActivity extends Activity {
                 if (!finalLoading) fetchFinal(false);
             } else {
                 if (finalAuth) content.addView(authBanner());
+                if (finalError != null) {
+                    content.addView(staleBanner(
+                            "final2:" + selectedChildId + ":" + today(),
+                            new Runnable() {
+                                @Override public void run() { fetchFinal(true); }
+                            }));
+                }
                 renderFinal(content, finalData);
             }
         } else if (marksView == 1) {
@@ -1376,6 +2072,11 @@ public final class MainActivity extends Activity {
                 content.addView(skeletonMarks());
                 if (!ratingLoading) fetchRating(false);
             } else {
+                if (ratingError != null) {
+                    content.addView(staleBanner("rating:" + today(), new Runnable() {
+                        @Override public void run() { fetchRating(true); }
+                    }));
+                }
                 renderRating(content, ratingData);
             }
         } else if (marksAuth && marksData == null) {
@@ -1389,6 +2090,13 @@ public final class MainActivity extends Activity {
             content.addView(skeletonMarks());
         } else {
             if (marksAuth) content.addView(authBanner());
+            if (marksError != null && marksFrom != null && marksTo != null) {
+                content.addView(staleBanner(
+                        "marks2:" + marksFrom + ":" + marksTo,
+                        new Runnable() {
+                            @Override public void run() { fetchMarks(true); }
+                        }));
+            }
             renderMarks(content, marksData);
         }
 
@@ -1400,11 +2108,11 @@ public final class MainActivity extends Activity {
 
     private View viewChip(String label, final int view) {
         boolean sel = marksView == view;
-        TextView t = tv(label, 13, sel ? ON_ACCENT : TEXT, sel);
+        TextView t = tv(label, 13, chipInk(sel), sel);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(16), dp(8), dp(16), dp(8));
-        t.setBackground(sel ? roundBg(ACCENT, 3, 0)
-                : roundBg(SURFACE, 3, STROKE));
+        t.setBackground(chipBg(sel, SURFACE));
+        tappableChip(t);
         t.setClickable(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1422,12 +2130,12 @@ public final class MainActivity extends Activity {
         return t;
     }
 
-    private View periodChip(String label, final int days) {
-        boolean sel = marksDays == days;
-        TextView t = tv(label, 12, sel ? ON_ACCENT : TEXT, sel);
+    private View marksPeriodChip(String label, final int period) {
+        boolean sel = marksPeriod == period;
+        TextView t = tv(label, 12, chipInk(sel), sel);
         t.setPadding(dp(14), dp(7), dp(14), dp(7));
-        t.setBackground(sel ? roundBg(ACCENT, 3, 0)
-                : roundBg(SURFACE, 3, STROKE));
+        t.setBackground(chipBg(sel, SURFACE));
+        tappableChip(t);
         t.setClickable(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1435,9 +2143,9 @@ public final class MainActivity extends Activity {
         t.setLayoutParams(lp);
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (marksDays == days) return;
-                marksDays = days;
-                prefs.edit().putInt("marksDays", days).apply();
+                if (marksPeriod == period) return;
+                marksPeriod = period;
+                prefs.edit().putInt("marksPeriod", period).apply();
                 marksData = null;
                 marksError = null;
                 marksAuth = false;
@@ -1493,9 +2201,14 @@ public final class MainActivity extends Activity {
             JSONArray cached = cacheGetArray(key);
             if (cached != null) {
                 finalData = cached;
-                finalLoading = false;
                 if (tab == TAB_MARKS) renderTab();
-                return;
+                // Итоговые собираются по всем предметам — это десятки
+                // запросов. Свежий кэш не трогаем, старый обновляем молча.
+                long at = prefs.getLong(key + "#at", 0L);
+                if (System.currentTimeMillis() - at < 10 * 60 * 1000L) {
+                    finalLoading = false;
+                    return;
+                }
             }
         }
         if (tab == TAB_MARKS && marksView == 2) renderTab();
@@ -1845,7 +2558,7 @@ public final class MainActivity extends Activity {
     private void renderMarks(LinearLayout content, JSONArray items) {
         if (items.length() == 0) {
             content.addView(emptyCard("Оценок нет",
-                    "За последние " + marksDays + " дней оценок не было"));
+                    "За выбранный период оценок не было"));
             return;
         }
 
@@ -1902,8 +2615,8 @@ public final class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(16), dp(14), dp(16), dp(14));
-        card.setBackground(roundBg(SURFACE, 3, STROKE));
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+        card.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.bottomMargin = dp(10);
@@ -1912,26 +2625,28 @@ public final class MainActivity extends Activity {
         LinearLayout avgBox = new LinearLayout(this);
         avgBox.setOrientation(LinearLayout.VERTICAL);
         TextView avgT = tv(String.format(Locale.US, "%.1f", avg), 30, avgColor, true);
+        avgT.setSingleLine(true);
         TextView avgL = tv("средний балл", 10, MUTED, false);
+        avgL.setSingleLine(true);
         avgBox.addView(avgT);
         avgBox.addView(avgL);
-        card.addView(avgBox, new LinearLayout.LayoutParams(dp(96),
+        card.addView(avgBox, new LinearLayout.LayoutParams(
+                Math.max(dp(96), textColWidth(avgT, avgL)),
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout counts = new LinearLayout(this);
         counts.setOrientation(LinearLayout.VERTICAL);
 
-        LinearLayout row1 = new LinearLayout(this);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
-        if (count5 > 0) row1.addView(countTag("5", count5, GREEN));
-        if (count4 > 0) row1.addView(countTag("4", count4, MARK4));
-        if (count3 > 0) row1.addView(countTag("3", count3, AMBER));
-        if (count2 > 0) row1.addView(countTag("2", count2, RED));
-        if (other > 0) row1.addView(countTag("·", other, MUTED));
-        counts.addView(row1);
+        java.util.List<View> tags = new java.util.ArrayList<>();
+        if (count5 > 0) tags.add(countTag("5", count5, GREEN));
+        if (count4 > 0) tags.add(countTag("4", count4, MARK4));
+        if (count3 > 0) tags.add(countTag("3", count3, AMBER));
+        if (count2 > 0) tags.add(countTag("2", count2, RED));
+        if (other > 0) tags.add(countTag("·", other, MUTED));
+        counts.addView(chipFlow(tags));
 
         TextView total = tv(items.length() + " " + plural(items.length(),
-                "оценка", "оценки", "оценок") + " за " + marksDays + " дней",
+                "оценка", "оценки", "оценок") + " · " + periodLabel(marksPeriod),
                 11, MUTED, false);
         total.setPadding(0, dp(6), 0, 0);
         counts.addView(total);
@@ -1964,8 +2679,8 @@ public final class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(14), dp(10), dp(14), dp(10));
-        card.setBackground(roundBg(SURFACE, 2, STROKE));
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+        card.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.bottomMargin = dp(6);
@@ -2466,7 +3181,7 @@ public final class MainActivity extends Activity {
         head.setClickable(true);
         head.setBackground(rippleBg(0x00000000, 3));
 
-        final TextView arrow = tvSans(open ? "▾" : "▸", 13, MUTED, false);
+        final TextView arrow = tvSans(open ? "−" : "+", 13, MUTED, false);
         arrow.setLayoutParams(new LinearLayout.LayoutParams(dp(18),
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         head.addView(arrow);
@@ -2490,7 +3205,7 @@ public final class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 boolean show = body.getVisibility() != View.VISIBLE;
                 body.setVisibility(show ? View.VISIBLE : View.GONE);
-                arrow.setText(show ? "▾" : "▸");
+                arrow.setText(show ? "−" : "+");
             }
         });
         return sec;
@@ -2724,18 +3439,228 @@ public final class MainActivity extends Activity {
     }
 
     private void themeDialog() {
-        final String[] labels = {"Как в системе", "Светлая бумага", "Тёмная бумага"};
-        final String[] values = {"auto", "light", "dark"};
         String mode = prefs.getString("theme", "auto");
         int sel = 0;
-        for (int i = 0; i < values.length; i++) {
-            if (values[i].equals(mode)) sel = i;
+        for (int i = 0; i < THEME_VALUES.length; i++) {
+            if (THEME_VALUES[i].equals(mode)) sel = i;
         }
         new AlertDialog.Builder(this)
                 .setTitle("Тема")
+                .setSingleChoiceItems(THEME_LABELS, sel, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        prefs.edit().putString("theme", THEME_VALUES[which]).apply();
+                        d.dismiss();
+                        recreate();
+                    }
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    // ------------------------------------------------------------- акцент
+
+    /** Текущий акцент: пользовательский или взятый из темы. */
+    private int accentValue() {
+        int v = prefs.getInt("accent", 0);
+        return v == 0 ? ACCENT : (v | 0xFF000000);
+    }
+
+    private String hexColor(int color) {
+        return String.format(Locale.US, "#%06X", color & 0x00FFFFFF);
+    }
+
+    private String accentLabel() {
+        int v = prefs.getInt("accent", 0);
+        if (v == 0) return "как в теме";
+        for (int i = 0; i < ACCENT_PRESETS.length; i++) {
+            if ((v | 0xFF000000) == ACCENT_PRESETS[i]) return ACCENT_NAMES[i];
+        }
+        return "свой · " + hexColor(v);
+    }
+
+    private void setAccent(int color) {
+        prefs.edit().putInt("accent", color == 0 ? 0 : (color | 0xFF000000)).apply();
+        // Пересоздание — единственный надёжный способ перекрасить уже
+        // собранные экраны и диалоги без ручного обхода дерева View.
+        recreate();
+    }
+
+    private void accentDialog() {
+        int current = prefs.getInt("accent", 0);
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(4), dp(20), dp(4));
+
+        TextView hint = tv("Цвет кнопок, выбранных вкладок и плашек. "
+                + "Оценки и цветные метки остаются как были.", 12, MUTED, false);
+        hint.setLineSpacing(dp(2), 1f);
+        box.addView(hint);
+
+        TextView auto = tv("Как в теме", 13, chipInk(current == 0), true);
+        auto.setGravity(Gravity.CENTER);
+        auto.setPadding(dp(14), dp(10), dp(14), dp(10));
+        auto.setBackground(current == 0 ? chipBg(true, SURFACE2)
+                : chipBg(false, SURFACE2));
+        auto.setClickable(true);
+        auto.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { setAccent(0); }
+        });
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp.topMargin = dp(12);
+        box.addView(auto, alp);
+
+        for (int start = 0; start < ACCENT_PRESETS.length; start += 5) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER);
+            row.setPadding(0, dp(10), 0, 0);
+            for (int i = start; i < start + 5 && i < ACCENT_PRESETS.length; i++) {
+                row.addView(accentSwatch(ACCENT_PRESETS[i],
+                        (current | 0xFF000000) == ACCENT_PRESETS[i]));
+            }
+            box.addView(row);
+        }
+
+        TextView own = secondaryButton("Свой цвет", new Runnable() {
+            @Override public void run() { accentCustomDialog(); }
+        });
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        olp.topMargin = dp(14);
+        box.addView(own, olp);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Акцентный цвет")
+                .setView(box)
+                .setNegativeButton("Закрыть", null)
+                .show();
+    }
+
+    private View accentSwatch(final int color, boolean selected) {
+        FrameLayout wrap = new FrameLayout(this);
+        if (selected) wrap.setBackground(roundBg(0x00000000, 22, TEXT));
+
+        View dot = new View(this);
+        dot.setBackground(roundBg(color, 17, STROKE));
+        FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(
+                dp(34), dp(34), Gravity.CENTER);
+        wrap.addView(dot, dlp);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(44), dp(44));
+        lp.leftMargin = dp(2);
+        lp.rightMargin = dp(2);
+        wrap.setLayoutParams(lp);
+        wrap.setClickable(true);
+        wrap.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { setAccent(color); }
+        });
+        return wrap;
+    }
+
+    private void accentCustomDialog() {
+        int cur = accentValue();
+        final int[] rgb = {(cur >> 16) & 0xFF, (cur >> 8) & 0xFF, cur & 0xFF};
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), dp(4));
+
+        final View preview = new View(this);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(56), dp(56));
+        plp.gravity = Gravity.CENTER_HORIZONTAL;
+        plp.bottomMargin = dp(6);
+        box.addView(preview, plp);
+
+        final TextView hex = tv("", 12, MUTED, false);
+        hex.setGravity(Gravity.CENTER);
+        hex.setPadding(0, 0, 0, dp(8));
+        box.addView(hex);
+
+        final SeekBar[] bars = new SeekBar[3];
+        final String[] names = {"Красный", "Зелёный", "Синий"};
+
+        final Runnable[] refresh = new Runnable[1];
+        refresh[0] = new Runnable() {
+            @Override public void run() {
+                int c = 0xFF000000
+                        | (bars[0].getProgress() << 16)
+                        | (bars[1].getProgress() << 8)
+                        | bars[2].getProgress();
+                preview.setBackground(roundBg(c, 28, STROKE));
+                hex.setText(hexColor(c) + "  ·  " + (
+                        inkOn(c) == 0xFF000000 ? "чёрный текст" : "белый текст"));
+            }
+        };
+
+        for (int i = 0; i < 3; i++) {
+            final int index = i;
+            TextView label = tv(names[i] + "  " + rgb[i], 12, TEXT, false);
+            label.setPadding(0, dp(8), 0, 0);
+            box.addView(label);
+
+            SeekBar bar = new SeekBar(this);
+            bar.setMax(255);
+            bar.setProgress(rgb[i]);
+            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar sb, int value, boolean fromUser) {
+                    rgb[index] = value;
+                    TextView l = (TextView) ((LinearLayout) sb.getParent())
+                            .getChildAt(((LinearLayout) sb.getParent())
+                                    .indexOfChild(sb) - 1);
+                    l.setText(names[index] + "  " + value);
+                    refresh[0].run();
+                }
+                @Override public void onStartTrackingTouch(SeekBar sb) { }
+                @Override public void onStopTrackingTouch(SeekBar sb) { }
+            });
+            bars[i] = bar;
+            box.addView(bar);
+        }
+
+        refresh[0].run();
+
+        new AlertDialog.Builder(this)
+                .setTitle("Свой акцент")
+                .setView(box)
+                .setPositiveButton("Готово", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        int c = 0xFF000000
+                                | (bars[0].getProgress() << 16)
+                                | (bars[1].getProgress() << 8)
+                                | bars[2].getProgress();
+                        setAccent(c);
+                    }
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private String fontLabel() {
+        float m = prefs.getFloat("font_mult", 1f);
+        if (m > 1.25f) return "самый крупный";
+        if (m > 1.05f) return "крупнее";
+        return "как в системе";
+    }
+
+    private void fontDialog() {
+        final String[] labels = {"Как в системе", "Крупнее", "Самый крупный"};
+        final float[] values = {1f, 1.15f, 1.35f};
+        float cur = prefs.getFloat("font_mult", 1f);
+        int sel = 0;
+        for (int i = 0; i < values.length; i++) {
+            if (Math.abs(values[i] - cur) < 0.02f) sel = i;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Размер текста")
+                .setMessage("Масштаб складывается с системным: если в телефоне "
+                        + "уже крупный шрифт, приложение станет ещё крупнее.")
                 .setSingleChoiceItems(labels, sel, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
-                        prefs.edit().putString("theme", values[which]).apply();
+                        prefs.edit().putFloat("font_mult", values[which]).apply();
                         d.dismiss();
                         recreate();
                     }
@@ -2751,16 +3676,18 @@ public final class MainActivity extends Activity {
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(12), dp(6), dp(12), dp(28));
+        content.setPadding(dp(PAD_SCREEN), dp(6), dp(PAD_SCREEN), dp(28));
 
         content.addView(profileCard());
-        if (childrenCount() > 1) content.addView(childrenCard());
+        if (childrenCount() > 0 && (parentAccount || childrenCount() > 1)) {
+            content.addView(childrenCard());
+        }
         content.addView(sessionCard());
 
         content.addView(sectionHeader("ДЕЙСТВИЯ", 0));
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.VERTICAL);
-        actions.setBackground(roundBg(SURFACE, 3, STROKE));
+        actions.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
 
         actions.addView(actionRow(R.drawable.ic_login, "Войти в МЭШ",
                 "Открыть страницу входа в приложении", false, new Runnable() {
@@ -2785,8 +3712,18 @@ public final class MainActivity extends Activity {
                 }));
         actions.addView(actionDivider());
         actions.addView(actionRow(R.drawable.ic_theme, "Тема",
-                darkTheme ? "Тёмная бумага" : "Светлая бумага", false, new Runnable() {
+                themeLabel(), false, new Runnable() {
                     @Override public void run() { themeDialog(); }
+                }));
+        actions.addView(actionDivider());
+        actions.addView(actionRow(R.drawable.ic_star, "Акцентный цвет",
+                accentLabel(), false, new Runnable() {
+                    @Override public void run() { accentDialog(); }
+                }));
+        actions.addView(actionDivider());
+        actions.addView(actionRow(R.drawable.ic_text, "Размер текста",
+                "Сейчас: " + fontLabel(), false, new Runnable() {
+                    @Override public void run() { fontDialog(); }
                 }));
         actions.addView(actionDivider());
         actions.addView(actionRow(R.drawable.ic_refresh, "Обновить профиль",
@@ -2818,8 +3755,8 @@ public final class MainActivity extends Activity {
         }
         content.addView(actions);
 
-        TextView footer = tv("OpenSchool · 1.6\nданные: school.mos.ru",
-                10, MUTED, false);
+        TextView footer = tv("OpenSchool · " + versionName()
+                + "\nданные: school.mos.ru", 10, MUTED, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(20), 0, 0);
         content.addView(footer);
@@ -2875,7 +3812,7 @@ public final class MainActivity extends Activity {
         input.setTextColor(TEXT);
         input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         input.setSingleLine(true);
-        input.setBackground(roundBg(SURFACE2, 3, STROKE));
+        input.setBackground(roundBg(SURFACE2, RADIUS_CARD, STROKE));
         input.setPadding(dp(12), dp(10), dp(12), dp(10));
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -3082,22 +4019,22 @@ public final class MainActivity extends Activity {
                 + "добавьте приложение в его список (split tunneling) и выберите "
                 + "российский сервер.", 11, MUTED, false));
 
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.setPadding(0, dp(14), 0, 0);
-        buttons.addView(secondaryButton("Проверить снова", new Runnable() {
+        TextView again = secondaryButton("Проверить снова", new Runnable() {
             @Override public void run() { checkNetwork(status); }
-        }), new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp.leftMargin = dp(8);
-        buttons.addView(primaryButton("Закрыть", new Runnable() {
+        });
+        TextView close = primaryButton("Закрыть", new Runnable() {
             @Override public void run() { d.dismiss(); }
-        }), lp);
+        });
+        View buttons = buttonPair(again, close);
+        buttons.setPadding(0, dp(14), 0, 0);
         root.addView(buttons);
 
-        d.setContentView(root);
+        // На маленьком экране с крупным шрифтом диалог иначе не помещается
+        // по высоте и кнопки уезжают за край.
+        ScrollView dialogScroll = new ScrollView(this);
+        dialogScroll.setFillViewport(true);
+        dialogScroll.addView(root);
+        d.setContentView(dialogScroll);
         Window w = d.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(BG));
@@ -3178,11 +4115,10 @@ public final class MainActivity extends Activity {
             if (name.isEmpty()) name = "Ребёнок " + (i + 1);
             String cls = Api.s(kid, "class_name");
             TextView chip = tv(cls.isEmpty() ? name : name + "\n" + cls,
-                    12, sel ? ON_ACCENT : TEXT, sel);
+                    12, chipInk(sel), sel);
             chip.setGravity(Gravity.CENTER);
             chip.setPadding(dp(12), dp(8), dp(12), dp(8));
-            chip.setBackground(sel ? roundBg(ACCENT, 3, 0)
-                    : roundBg(SURFACE2, 3, STROKE));
+            chip.setBackground(chipBg(sel, SURFACE2));
             chip.setClickable(true);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -3205,8 +4141,8 @@ public final class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(16), dp(16), dp(16), dp(16));
-        card.setBackground(roundBg(SURFACE, 3, STROKE));
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_H), dp(PAD_CARD_H), dp(PAD_CARD_H));
+        card.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.bottomMargin = dp(8);
@@ -3241,6 +4177,12 @@ public final class MainActivity extends Activity {
                 body.addView(l);
             }
 
+            if (parentAccount && !parentName.isEmpty()) {
+                TextView pr = tv("родитель: " + parentName, 11, MUTED, false);
+                pr.setPadding(0, dp(3), 0, 0);
+                body.addView(pr);
+            }
+
             String birth = "";
             JSONObject prof = profileData.optJSONObject("profile");
             if (prof != null) birth = Api.s(prof, "birth_date");
@@ -3271,8 +4213,8 @@ public final class MainActivity extends Activity {
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(12), dp(16), dp(12));
-        card.setBackground(roundBg(SURFACE, 3, STROKE));
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+        card.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.bottomMargin = dp(8);
@@ -3313,7 +4255,7 @@ public final class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(16), dp(12), dp(14), dp(12));
+        row.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
         row.setClickable(true);
         row.setBackground(rippleBg(0x00000000, 0));
 
@@ -3378,6 +4320,18 @@ public final class MainActivity extends Activity {
     }
 
     private void fetchDay(final String date) {
+        // Страховка на случай, когда данные в памяти уже сброшены, а кэш
+        // остался: сначала карточки из кэша, затем тихое обновление.
+        if (dayData == null || !date.equals(Api.s(dayData, "date"))) {
+            JSONObject cached = cacheGet("day3:" + date);
+            if (cached != null) {
+                dayData = cached;
+                dayError = null;
+                dayAuth = false;
+                if (tab == TAB_DAY && date.equals(currentDate)) renderTab();
+            }
+        }
+
         final int gen = ++dayGen;
         dayLoading = true;
 
@@ -3434,7 +4388,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(12), dp(2), dp(12), dp(28));
+        content.setPadding(dp(PAD_SCREEN), dp(2), dp(PAD_SCREEN), dp(28));
 
         if (weekAuth && weekData == null) {
             content.addView(authCard("Нужен вход в МЭШ",
@@ -3447,6 +4401,13 @@ public final class MainActivity extends Activity {
             content.addView(skeletonMarks());
         } else {
             if (weekAuth) content.addView(authBanner());
+            if (weekError != null) {
+                final String cacheKey = "week3:" + (weekStart != null
+                        ? weekStart : mondayOf(today()));
+                content.addView(staleBanner(cacheKey, new Runnable() {
+                    @Override public void run() { fetchWeek(true); }
+                }));
+            }
             renderWeek(content, weekData);
         }
 
@@ -3477,6 +4438,9 @@ public final class MainActivity extends Activity {
 
         TextView title = tvSerif(weekRangeLabel(start), 17, TEXT, true);
         title.setGravity(Gravity.CENTER);
+        title.setMaxLines(tight() ? 2 : 1);
+        title.setSingleLine(!tight());
+        title.setEllipsize(TextUtils.TruncateAt.END);
         row.addView(title, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -3547,6 +4511,22 @@ public final class MainActivity extends Activity {
         final String start = weekStart != null ? weekStart : mondayOf(today());
         weekStart = start;
         if (!force && weekData != null && start.equals(weekLoaded)) return;
+
+        // Как и на остальных вкладках: если неделя уже лежит в кэше,
+        // показываем её сразу, а сеть догружает молча.
+        if (!force && !start.equals(weekLoaded)) {
+            String raw = prefs.getString("week3:" + start, null);
+            if (raw != null) {
+                try {
+                    weekData = new JSONArray(raw);
+                    weekLoaded = start;
+                    weekError = null;
+                    weekAuth = false;
+                    if (tab == TAB_WEEK) renderTab();
+                } catch (Exception ignored) {
+                }
+            }
+        }
 
         final int gen = ++weekGen;
         weekLoading = true;
@@ -3658,9 +4638,9 @@ public final class MainActivity extends Activity {
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(12), dp(9), dp(12), dp(10));
-        card.setBackground(isToday ? roundBg(CURRENT, 3, ACCENT)
-                : roundBg(SURFACE, 3, STROKE));
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+        card.setBackground(isToday ? roundBg(CURRENT, RADIUS_CARD, ACCENT)
+                : roundBg(SURFACE, RADIUS_CARD, STROKE));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -3759,7 +4739,7 @@ public final class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(14), dp(12), dp(14), dp(10));
-        box.setBackground(roundBg(SURFACE, 3, STROKE));
+        box.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -3929,9 +4909,10 @@ public final class MainActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, dp(6), 0, 0);
 
-        TextView time = tv(Api.s(l, "begin"), 11, MUTED, false);
-        time.setTypeface(Typeface.MONOSPACE);
-        row.addView(time, new LinearLayout.LayoutParams(dp(42),
+        TextView time = tv(Api.s(l, "begin"), 11, MUTED, true);
+        time.setSingleLine(true);
+        row.addView(time, new LinearLayout.LayoutParams(
+                Math.max(dp(42), textColWidth(time)),
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout body = new LinearLayout(this);
@@ -3955,12 +4936,13 @@ public final class MainActivity extends Activity {
         row.addView(body, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        JSONArray marks = l.optJSONArray("marks");
-        if (marks != null) {
-            for (int i = 0; i < marks.length(); i++) {
-                String v = Api.str(marks.opt(i));
-                if (!v.isEmpty()) row.addView(markChip(v));
-            }
+        java.util.List<View> chips = markChips(l.optJSONArray("marks"));
+        if (!chips.isEmpty() && tight()) {
+            LinearLayout flow = chipFlow(chips);
+            flow.setPadding(0, dp(2), 0, 0);
+            body.addView(flow);
+        } else {
+            for (int i = 0; i < chips.size(); i++) row.addView(chips.get(i));
         }
         return row;
     }
@@ -3969,7 +4951,7 @@ public final class MainActivity extends Activity {
 
     private void fetchMarks(boolean force) {
         final String to = today();
-        final String from = shiftDate(to, -(marksDays - 1));
+        final String from = periodStart(marksPeriod, to);
 
         if (!force && marksData != null && from.equals(marksFrom) && to.equals(marksTo)) {
             return;
@@ -4146,7 +5128,7 @@ public final class MainActivity extends Activity {
         });
 
         LinearLayout card = card(SURFACE);
-        card.setPadding(dp(16), dp(14), dp(16), dp(8));
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
 
         card.addView(tv("Рейтинг в классе", 15, TEXT, true));
         card.addView(tv("по среднему баллу за текущий период", 11, MUTED, false));
@@ -4181,7 +5163,7 @@ public final class MainActivity extends Activity {
         String trend = Api.s(r, "trend");
 
         LinearLayout card = card(SURFACE);
-        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
 
         card.addView(tv("Общее место в классе", 15, TEXT, true));
         card.addView(tv("по среднему баллу среди всех предметов", 11, MUTED, false));
@@ -4241,9 +5223,15 @@ public final class MainActivity extends Activity {
 
         TextView badge = tv(String.valueOf(place), 13, place == 1 ? ON_ACCENT : TEXT, true);
         badge.setGravity(Gravity.CENTER);
+        badge.setSingleLine(true);
+        badge.setMinWidth(dp(34));
+        badge.setMinHeight(dp(34));
+        badge.setPadding(dp(5), dp(4), dp(5), dp(4));
         badge.setBackground(roundBg(place == 1 ? GREEN : SURFACE2, 3,
                 place == 1 ? 0 : STROKE));
-        top.addView(badge, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        top.addView(badge, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -4301,6 +5289,1115 @@ public final class MainActivity extends Activity {
         return pb;
     }
 
+    // ------------------------------------------------------------- итоги
+
+    /** Старое значение в днях → именованный период (миграция настроек). */
+    private int readPeriod(String key, String oldKey, int fallback) {
+        int saved = prefs.getInt(key, Integer.MIN_VALUE);
+        if (saved != Integer.MIN_VALUE) return saved;
+        int days = prefs.getInt(oldKey, fallback);
+        if (days == 7) return PERIOD_WEEK;
+        if (days == 90) return PERIOD_TRIMESTER;
+        if (days == 0) return PERIOD_YEAR;
+        return PERIOD_MONTH;
+    }
+
+    private String periodLabel(int period) {
+        if (period == PERIOD_WEEK) return "Неделя";
+        if (period == PERIOD_MONTH) return "Месяц";
+        if (period == PERIOD_TRIMESTER) return "Триместр";
+        if (period == PERIOD_YEAR) return "Год";
+        return period + " дней";
+    }
+
+    /** Длина периода в днях — для списков «назад/вперёд» домашнего задания. */
+    private int periodDays(int period) {
+        if (period == PERIOD_WEEK) return 7;
+        if (period == PERIOD_MONTH) return 30;
+        if (period == PERIOD_TRIMESTER) return 90;
+        if (period == PERIOD_YEAR) return 365;
+        return Math.max(1, period);
+    }
+
+    /** Календарное начало периода; конец всегда — сегодня. */
+    private String periodStart(int period, String to) {
+        if (period == PERIOD_WEEK) return mondayOf(to);
+        if (period == PERIOD_MONTH) return to.length() >= 7
+                ? to.substring(0, 7) + "-01" : shiftDate(to, -29);
+        if (period == PERIOD_TRIMESTER) return trimesterStart(to);
+        if (period == PERIOD_YEAR) return academicStart(to);
+        return shiftDate(to, -(period - 1));
+    }
+
+    private String statsPeriodLabel() {
+        return periodLabel(statsPeriod);
+    }
+
+    private String statsMarksFromDate() {
+        return periodStart(statsPeriod, today());
+    }
+
+    /** Начало текущего триместра: сентябрь—ноябрь, декабрь—февраль, март—май. */
+    private String trimesterStart(String iso) {
+        int year;
+        int month;
+        try {
+            year = Integer.parseInt(iso.substring(0, 4));
+            month = Integer.parseInt(iso.substring(5, 7));
+        } catch (Exception e) {
+            return academicStart(iso);
+        }
+        if (month >= 9 && month <= 11) return year + "-09-01";
+        if (month == 12) return year + "-12-01";
+        if (month <= 2) return (year - 1) + "-12-01";
+        // Март—август: третий триместр (летом показываем последний).
+        return year + "-03-01";
+    }
+
+    private View buildStats() {
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout periods = chipStrip(page);
+        periods.addView(statsPeriodChip("Неделя", PERIOD_WEEK));
+        periods.addView(statsPeriodChip("Месяц", PERIOD_MONTH));
+        periods.addView(statsPeriodChip("Триместр", PERIOD_TRIMESTER));
+        periods.addView(statsPeriodChip("Год", PERIOD_YEAR));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        statsScroll = scroll;
+        scroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+            @Override public void onScrollChange(View v, int x, int y, int ox, int oy) {
+                statsScrollY = y;
+            }
+        });
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(PAD_SCREEN), dp(2), dp(PAD_SCREEN), dp(28));
+
+        if (statsMarks == null && statsHw == null) {
+            if (statsAuth) {
+                content.addView(authCard("Нужен вход в МЭШ",
+                        "Чтобы посчитать статистику, войдите в школу заново."));
+            } else if (statsMarksError != null || statsHwError != null) {
+                Exception e = statsMarksError != null ? statsMarksError : statsHwError;
+                content.addView(errorCard(e, new Runnable() {
+                    @Override public void run() { fetchStats(true); }
+                }));
+            } else {
+                content.addView(skeletonMarks());
+                if (!statsLoading) fetchStats(false);
+            }
+        } else {
+            if (statsAuth) content.addView(authBanner());
+            if (!statsLoading && (statsMarksError != null || statsHwError != null)) {
+                TextView stale = tv("Не удалось обновить — показаны "
+                        + "сохранённые данные", 11, MUTED, false);
+                stale.setPadding(dp(4), 0, dp(4), dp(8));
+                content.addView(stale);
+            }
+
+            if (statsMarks != null) {
+                Map<String, SubjectStat> map = collectSubjectStats(statsMarks);
+                SubjectStat all = map.get("Все предметы");
+                if (all != null && all.scored() > 0) {
+                    content.addView(sectionHeader("СВОДКА", 0));
+                    content.addView(gradeSummaryCard(all, statsMarks, map.size() - 1));
+                    content.addView(metricRow(
+                            metricTile("Качество", all.quality() + "%",
+                                    "оценок на 4 и 5", all.qualityColor()),
+                            metricTile("Успеваемость", all.success() + "%",
+                                    "оценок без двоек", all.successColor())));
+                    View calc = statsCalculatorCard(map);
+                    statsCalcAnchor = calc;
+                    content.addView(calc);
+                    content.addView(subjectsCard(map));
+                } else {
+                    content.addView(emptyCard("Оценок нет",
+                            "За выбранный период оценок не было"));
+                }
+            } else if (statsMarksError != null) {
+                content.addView(errorCard(statsMarksError, new Runnable() {
+                    @Override public void run() { fetchStats(true); }
+                }));
+            }
+
+            if (statsHw != null) {
+                renderHwStats(content, statsHw);
+            } else if (statsHwError != null) {
+                content.addView(errorCard(statsHwError, new Runnable() {
+                    @Override public void run() { fetchStats(true); }
+                }));
+            }
+
+            TextView note = tv("Средний балл считается с учётом веса оценок. "
+                    + "Итоговая — по школьному округлению: 4,56 → 5, 3,56 → 4. "
+                    + "В калькуляторе будущие оценки считаются с весом 1. "
+                    + "Отметки о домашнем задании хранятся только на этом телефоне "
+                    + "и в МЭШ не отправляются.", 11, MUTED, false);
+            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            nlp.topMargin = dp(10);
+            content.addView(note, nlp);
+        }
+
+        scroll.addView(content);
+        page.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        final boolean toCalc = statsScrollToCalc;
+        statsScrollToCalc = false;
+        scroll.post(new Runnable() {
+            @Override public void run() {
+                if (toCalc && statsCalcAnchor != null) {
+                    statsScrollY = statsCalcAnchor.getTop();
+                    statsScroll.scrollTo(0, statsScrollY);
+                } else {
+                    scrollToSaved(statsScroll, statsScrollY);
+                }
+            }
+        });
+        return page;
+    }
+
+    private View statsPeriodChip(String label, final int period) {
+        boolean sel = statsPeriod == period;
+        TextView t = tv(label, 12, chipInk(sel), sel);
+        t.setPadding(dp(14), dp(7), dp(14), dp(7));
+        t.setBackground(chipBg(sel, SURFACE));
+        tappableChip(t);
+        t.setClickable(true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(8);
+        t.setLayoutParams(lp);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (statsPeriod == period) return;
+                statsPeriod = period;
+                prefs.edit().putInt("statsPeriod", period).apply();
+                statsMarks = null;
+                statsHw = null;
+                statsMarksError = null;
+                statsHwError = null;
+                statsAuth = false;
+                statsLoading = false;   // старый запрос станет неактуальным
+                statsScrollY = 0;
+                renderTab();
+            }
+        });
+        return t;
+    }
+
+    private void fetchStats(boolean force) {
+        if (statsLoading && !force) return;
+        final int gen = ++statsGen;
+        statsLoading = true;
+        statsAuth = false;
+        statsMarksError = null;
+        statsHwError = null;
+
+        final String mFrom = statsMarksFromDate();
+        final String mTo = today();
+        final String hFrom = shiftDate(today(), -30);
+        final String hTo = shiftDate(today(), 14);
+
+        if (!force) {
+            String raw = prefs.getString("statsm2:" + mFrom + ":" + mTo, null);
+            if (raw != null) {
+                try {
+                    statsMarks = new JSONArray(raw);
+                    statsMarksFrom = mFrom;
+                    statsMarksTo = mTo;
+                } catch (Exception ignored) {
+                }
+            }
+            raw = prefs.getString("statshw2:" + hFrom + ":" + hTo, null);
+            if (raw != null) {
+                try {
+                    statsHw = new JSONArray(raw);
+                    statsHwFrom = hFrom;
+                    statsHwTo = hTo;
+                } catch (Exception ignored) {
+                }
+            }
+        }
+
+        if (tab == TAB_STATS) renderTab();
+        if (exec.isShutdown()) return;
+
+        exec.execute(new Runnable() {
+            @Override public void run() {
+                JSONArray marks = null;
+                JSONArray hw = null;
+                Exception me = null;
+                Exception he = null;
+                boolean auth = false;
+                try {
+                    Api api = Api.fromCookies();
+                    try {
+                        marks = api.marks(mFrom, mTo);
+                        cachePut("statsm2:" + mFrom + ":" + mTo, marks.toString());
+                    } catch (Api.AuthException e) {
+                        auth = true;
+                        me = e;
+                    } catch (Exception e) {
+                        me = e;
+                    }
+                    try {
+                        hw = api.homeworksRange(hFrom, hTo);
+                        cachePut("statshw2:" + hFrom + ":" + hTo, hw.toString());
+                    } catch (Api.AuthException e) {
+                        auth = true;
+                        he = e;
+                    } catch (Exception e) {
+                        he = e;
+                    }
+                } catch (Api.AuthException e) {
+                    auth = true;
+                    me = e;
+                    he = e;
+                } catch (Exception e) {
+                    me = e;
+                    he = e;
+                }
+
+                final JSONArray fMarks = marks;
+                final JSONArray fHw = hw;
+                final Exception fMe = me;
+                final Exception fHe = he;
+                final boolean fAuth = auth;
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        if (gen != statsGen) return;
+                        statsLoading = false;
+                        statsAuth = fAuth;
+                        statsMarksError = fMe;
+                        statsHwError = fHe;
+                        if (fMarks != null) {
+                            statsMarks = fMarks;
+                            statsMarksFrom = mFrom;
+                            statsMarksTo = mTo;
+                        }
+                        if (fHw != null) {
+                            statsHw = fHw;
+                            statsHwFrom = hFrom;
+                            statsHwTo = hTo;
+                        }
+                        if (tab == TAB_STATS) renderTab();
+                    }
+                });
+            }
+        });
+    }
+
+    private final class SubjectStat {
+        String name = "";
+        int n5, n4, n3, n2, other, count;
+        double sum, weight;
+
+        double avg() {
+            return weight > 0 ? sum / weight : 0;
+        }
+
+        int scored() {
+            return count - other;
+        }
+
+        int quality() {
+            int n = scored();
+            return n > 0 ? Math.round((n4 + n5) * 100f / n) : 0;
+        }
+
+        int success() {
+            int n = scored();
+            return n > 0 ? Math.round((n - n2) * 100f / n) : 0;
+        }
+
+        int qualityColor() {
+            int q = quality();
+            return q >= 75 ? GREEN : q >= 50 ? AMBER : RED;
+        }
+
+        int successColor() {
+            int s = success();
+            return s >= 90 ? GREEN : s >= 70 ? AMBER : RED;
+        }
+    }
+
+    private static double numericMark(String value) {
+        if (value == null) return 0;
+        String v = value.trim().replace(',', '.');
+        try {
+            double d = Double.parseDouble(v);
+            if (d >= 1 && d <= 5) return d;
+        } catch (Exception ignored) {
+        }
+        for (int i = 0; i < v.length(); i++) {
+            char c = v.charAt(i);
+            if (c >= '2' && c <= '5') return c - '0';
+        }
+        return 0;
+    }
+
+    private void addMark(SubjectStat st, double v, int weight) {
+        st.count++;
+        if (v <= 0) {
+            st.other++;
+            return;
+        }
+        st.sum += v * weight;
+        st.weight += weight;
+        int g = (int) Math.round(v);
+        if (g == 5) st.n5++;
+        else if (g == 4) st.n4++;
+        else if (g == 3) st.n3++;
+        else st.n2++;
+    }
+
+    private Map<String, SubjectStat> collectSubjectStats(JSONArray items) {
+        Map<String, SubjectStat> map = new LinkedHashMap<>();
+        SubjectStat all = new SubjectStat();
+        all.name = "Все предметы";
+        map.put(all.name, all);
+
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject m = items.optJSONObject(i);
+            if (m == null) continue;
+            String name = cleanSubjectName(Api.s(m, "subject_name"));
+            if (name.isEmpty()) name = "Без предмета";
+            SubjectStat st = map.get(name);
+            if (st == null) {
+                st = new SubjectStat();
+                st.name = name;
+                map.put(name, st);
+            }
+            int w = m.optInt("weight", 1);
+            if (w <= 0) w = 1;
+            double v = numericMark(Api.s(m, "value"));
+            addMark(st, v, w);
+            // Повторяем счётчики в общую сумму, не пересчитывая заново.
+            all.count++;
+            if (v <= 0) {
+                all.other++;
+            } else {
+                all.sum += v * w;
+                all.weight += w;
+                int g = (int) Math.round(v);
+                if (g == 5) all.n5++;
+                else if (g == 4) all.n4++;
+                else if (g == 3) all.n3++;
+                else all.n2++;
+            }
+        }
+        return map;
+    }
+
+    private int[] halfAverages(JSONArray items) {
+        List<JSONObject> list = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject m = items.optJSONObject(i);
+            if (m != null && numericMark(Api.s(m, "value")) > 0) list.add(m);
+        }
+        if (list.size() < 4) return null;
+        Collections.sort(list, new Comparator<JSONObject>() {
+            @Override public int compare(JSONObject a, JSONObject b) {
+                return Api.s(a, "date").compareTo(Api.s(b, "date"));
+            }
+        });
+        int mid = list.size() / 2;
+        double s1 = 0, w1 = 0, s2 = 0, w2 = 0;
+        for (int i = 0; i < list.size(); i++) {
+            JSONObject m = list.get(i);
+            int w = Math.max(1, m.optInt("weight", 1));
+            double v = numericMark(Api.s(m, "value"));
+            if (i < mid) {
+                s1 += v * w;
+                w1 += w;
+            } else {
+                s2 += v * w;
+                w2 += w;
+            }
+        }
+        if (w1 <= 0 || w2 <= 0) return null;
+        return new int[]{Math.round((float) (s1 / w1 * 100)),
+                Math.round((float) (s2 / w2 * 100))};
+    }
+
+    private View gradeSummaryCard(SubjectStat all, JSONArray items, int subjects) {
+        double avg = all.avg();
+        int color = avg >= 4.5 ? GREEN : avg >= 3.5 ? AMBER : RED;
+
+        LinearLayout card = card(SURFACE);
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+        TextView big = tv(String.format(Locale.US, "%.2f", avg), 32, color, true);
+        big.setSingleLine(true);
+        left.addView(big);
+        TextView cap = tv("средний балл", 10, MUTED, false);
+        left.addView(cap);
+        top.addView(left, new LinearLayout.LayoutParams(
+                Math.max(dp(96), textColWidth(big, cap)),
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setGravity(Gravity.END);
+        TextView grade = tv("выйдет " + Stats.gradeOf(avg), 15, color, true);
+        grade.setGravity(Gravity.END);
+        right.addView(grade);
+        TextView meta = tv(all.count + " " + plural(all.count,
+                "оценка", "оценки", "оценок") + " · " + subjects + " "
+                + plural(subjects, "предмет", "предмета", "предметов"),
+                10, MUTED, false);
+        meta.setGravity(Gravity.END);
+        right.addView(meta);
+        if (all.other > 0) {
+            TextView o = tv("ещё " + all.other + " без балла", 10, MUTED, false);
+            o.setGravity(Gravity.END);
+            right.addView(o);
+        }
+        top.addView(right, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        card.addView(top);
+        card.addView(markBar(avg, color));
+
+        int[] halves = halfAverages(items);
+        if (halves != null && halves[0] != halves[1]) {
+            int delta = halves[1] - halves[0];
+            String txt = (delta > 0 ? "↑ +" : "↓ ")
+                    + String.format(Locale.US, "%.2f", Math.abs(delta / 100.0))
+                    + " за период";
+            TextView tr = tv(txt, 11, delta > 0 ? GREEN : RED, false);
+            tr.setPadding(0, dp(5), 0, 0);
+            card.addView(tr);
+        }
+
+        TextView dh = tv("Распределение", 10, MUTED, true);
+        dh.setLetterSpacing(0.06f);
+        dh.setPadding(0, dp(12), 0, dp(2));
+        card.addView(dh);
+        int scored = Math.max(0, all.scored());
+        int total = Math.max(1, scored);
+        card.addView(distRow("5", all.n5, scored, pct(all.n5, total)));
+        card.addView(distRow("4", all.n4, scored, pct(all.n4, total)));
+        card.addView(distRow("3", all.n3, scored, pct(all.n3, total)));
+        card.addView(distRow("2", all.n2, scored, pct(all.n2, total)));
+        return card;
+    }
+
+    private static int pct(int n, int total) {
+        return total > 0 ? Math.round(n * 100f / total) : 0;
+    }
+
+    private View metricTile(String label, String value, String sub, int color) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+        card.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
+        card.addView(tv(label, 10, MUTED, true));
+        TextView v = tv(value, 22, color, true);
+        v.setPadding(0, dp(2), 0, 0);
+        card.addView(v);
+        TextView s = tv(sub, 10, MUTED, false);
+        s.setMaxLines(2);
+        card.addView(s);
+        return card;
+    }
+
+    private View metricRow(View a, View b) {
+        LinearLayout row = new LinearLayout(this);
+        boolean stack = tight();
+        row.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(8);
+        row.setLayoutParams(lp);
+        if (stack) {
+            row.addView(a, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            blp.topMargin = dp(8);
+            row.addView(b, blp);
+        } else {
+            row.addView(a, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            blp.leftMargin = dp(8);
+            row.addView(b, blp);
+        }
+        return row;
+    }
+
+    private View subjectsCard(Map<String, SubjectStat> map) {
+        List<SubjectStat> list = new ArrayList<>();
+        for (SubjectStat st : map.values()) {
+            if (!"Все предметы".equals(st.name) && st.scored() > 0) {
+                list.add(st);
+            }
+        }
+        Collections.sort(list, new Comparator<SubjectStat>() {
+            @Override public int compare(SubjectStat a, SubjectStat b) {
+                int c = Double.compare(b.avg(), a.avg());
+                if (c != 0) return c;
+                return a.name.compareToIgnoreCase(b.name);
+            }
+        });
+        if (list.isEmpty()) return spacer(dp(0));
+
+        LinearLayout card = card(SURFACE);
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+        card.addView(tv("По предметам", 15, TEXT, true));
+        card.addView(tv("средний балл и качество знаний", 11, MUTED, false));
+
+        for (int i = 0; i < list.size(); i++) {
+            if (i == 0) {
+                View line = new View(this);
+                line.setBackgroundColor(DIVIDER);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
+                lp.topMargin = dp(10);
+                card.addView(line, lp);
+            }
+            card.addView(subjectStatRow(list.get(i)));
+        }
+        return card;
+    }
+
+    private View subjectStatRow(final SubjectStat st) {
+        double avg = st.avg();
+        int color = avg >= 4.5 ? GREEN : avg >= 3.5 ? AMBER : RED;
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(dp(4), dp(9), dp(4), dp(9));
+        row.setClickable(true);
+        row.setBackground(rippleBg(0x00000000, 4));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = tv(st.name, 14, TEXT, true);
+        name.setMaxLines(2);
+        top.addView(name, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView a = tv(String.format(Locale.US, "%.2f", avg), 16, color, true);
+        a.setGravity(Gravity.END);
+        top.addView(a);
+        row.addView(top);
+        row.addView(markBar(avg, color));
+
+        java.util.List<View> tags = new java.util.ArrayList<>();
+        tags.add(tag(st.count + " " + plural(st.count,
+                "оценка", "оценки", "оценок"), MUTED, SURFACE2));
+        tags.add(tag("качество " + st.quality() + "%",
+                st.qualityColor(), soft(st.qualityColor())));
+        if (st.n5 > 0) tags.add(tag("5 · " + st.n5, GREEN, soft(GREEN)));
+        if (st.n4 > 0) tags.add(tag("4 · " + st.n4, MARK4, soft(MARK4)));
+        if (st.n3 > 0) tags.add(tag("3 · " + st.n3, AMBER, soft(AMBER)));
+        if (st.n2 > 0) tags.add(tag("2 · " + st.n2, RED, soft(RED)));
+        LinearLayout flow = chipFlow(tags);
+        flow.setPadding(0, dp(5), 0, 0);
+        row.addView(flow);
+
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { subjectStatsDialog(st); }
+        });
+        return row;
+    }
+
+    private void subjectStatsDialog(final SubjectStat st) {
+        double avg = st.avg();
+        int color = avg >= 4.5 ? GREEN : avg >= 3.5 ? AMBER : RED;
+        String msg = "Средний балл: " + String.format(Locale.US, "%.2f", avg)
+                + "\nВыйдет: " + Stats.gradeOf(avg)
+                + "\nОценок: " + st.count + (st.other > 0
+                ? " (+" + st.other + " без балла)" : "")
+                + "\n\n5: " + st.n5 + "   4: " + st.n4
+                + "   3: " + st.n3 + "   2: " + st.n2
+                + "\n\nКачество: " + st.quality() + "%"
+                + "\nУспеваемость: " + st.success() + "%";
+        new AlertDialog.Builder(this)
+                .setTitle(st.name)
+                .setMessage(msg)
+                .setPositiveButton("В калькулятор", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        statsSubject = st.name;
+                        prefs.edit().putString("statsSubject", statsSubject).apply();
+                        statsScrollToCalc = true;
+                        renderTab();
+                    }
+                })
+                .setNegativeButton("Закрыть", null)
+                .show();
+    }
+
+    // ------------------------------------------------------------- калькулятор
+
+    private View statsCalculatorCard(final Map<String, SubjectStat> map) {
+        final List<String> names = new ArrayList<>(map.keySet());
+        if (names.remove("Все предметы")) names.add(0, "Все предметы");
+        if (names.size() > 2) {
+            Collections.sort(names.subList(1, names.size()),
+                    String.CASE_INSENSITIVE_ORDER);
+        }
+        final String[] subject = {map.containsKey(statsSubject)
+                ? statsSubject : "Все предметы"};
+        final int[] target = {statsTarget};
+        final int[] future = {Math.max(1, Math.min(10, statsFuture))};
+
+        LinearLayout card = card(SURFACE);
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+        card.addView(tv("Калькулятор оценки", 15, TEXT, true));
+        card.addView(tv("что нужно, чтобы вышла нужная итоговая", 11, MUTED, false));
+
+        LinearLayout pick = new LinearLayout(this);
+        pick.setOrientation(LinearLayout.HORIZONTAL);
+        pick.setGravity(Gravity.CENTER_VERTICAL);
+        pick.setClickable(true);
+        pick.setBackground(rippleBg(SURFACE2, 3));
+        pick.setPadding(dp(10), dp(9), dp(10), dp(9));
+
+        final TextView subjectLabel = tv(subject[0], 13, TEXT, true);
+        subjectLabel.setSingleLine(true);
+        subjectLabel.setEllipsize(TextUtils.TruncateAt.END);
+        pick.addView(subjectLabel, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        pick.addView(tv("выбрать ›", 11, ACCENT, true));
+        card.addView(pick, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout targets = new LinearLayout(this);
+        targets.setOrientation(LinearLayout.HORIZONTAL);
+        targets.setPadding(0, dp(8), 0, 0);
+        final Runnable[] refresh = new Runnable[1];
+        final TextView[] tchips = new TextView[3];
+        final int[] grades = {3, 4, 5};
+        for (int i = 0; i < grades.length; i++) {
+            final int g = grades[i];
+            final TextView t = tv("на " + g, 12, TEXT, false);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(dp(12), dp(9), dp(12), dp(9));
+            t.setMinHeight(dp(38));
+            t.setBackground(roundBg(SURFACE2, RADIUS_CARD, STROKE));
+            t.setClickable(true);
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    target[0] = g;
+                    statsTarget = g;
+                    prefs.edit().putInt("statsTarget", g).apply();
+                    styleCalcChip(tchips[0], target[0] == 3);
+                    styleCalcChip(tchips[1], target[0] == 4);
+                    styleCalcChip(tchips[2], target[0] == 5);
+                    if (refresh[0] != null) refresh[0].run();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) lp.leftMargin = dp(6);
+            targets.addView(t, lp);
+            tchips[i] = t;
+        }
+        card.addView(targets);
+
+        LinearLayout stepper = new LinearLayout(this);
+        stepper.setOrientation(LinearLayout.HORIZONTAL);
+        stepper.setGravity(Gravity.CENTER_VERTICAL);
+        stepper.setPadding(0, dp(10), 0, 0);
+        stepper.addView(tv("Ещё оценок", 12, MUTED, false),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final TextView minus = tv("−", 18, TEXT, true);
+        minus.setGravity(Gravity.CENTER);
+        minus.setBackground(roundBg(SURFACE2, RADIUS_CARD, STROKE));
+        minus.setClickable(true);
+        stepper.addView(minus, new LinearLayout.LayoutParams(dp(34), dp(34)));
+
+        final TextView futureLabel = tv(String.valueOf(future[0]), 15, TEXT, true);
+        futureLabel.setGravity(Gravity.CENTER);
+        stepper.addView(futureLabel, new LinearLayout.LayoutParams(
+                dp(40), ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final TextView plus = tv("+", 18, TEXT, true);
+        plus.setGravity(Gravity.CENTER);
+        plus.setBackground(roundBg(SURFACE2, RADIUS_CARD, STROKE));
+        plus.setClickable(true);
+        stepper.addView(plus, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        card.addView(stepper);
+
+        final TextView big = tv("—", 28, ACCENT, true);
+        big.setPadding(0, dp(10), 0, 0);
+        final TextView explanation = tv("", 11, MUTED, false);
+        final TextView current = tv("", 11, MUTED, false);
+        current.setPadding(0, dp(2), 0, 0);
+        final TextView needLine = tv("", 11, MUTED, false);
+        card.addView(big);
+        card.addView(explanation);
+        card.addView(current);
+        card.addView(needLine);
+
+        TextView outLabel = tv("Если следующая оценка:", 10, MUTED, true);
+        outLabel.setLetterSpacing(0.06f);
+        outLabel.setPadding(0, dp(9), 0, 0);
+        card.addView(outLabel);
+        LinearLayout outRow = new LinearLayout(this);
+        outRow.setOrientation(LinearLayout.HORIZONTAL);
+        final int[] outMarks = {5, 4, 3};
+        final int[] outColors = {GREEN, MARK4, AMBER};
+        final TextView[] outs = new TextView[3];
+        for (int i = 0; i < outs.length; i++) {
+            TextView t = tv("", 11, outColors[i], false);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(dp(6), dp(6), dp(6), dp(6));
+            t.setBackground(roundBg(SURFACE2, RADIUS_CARD, STROKE));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) lp.leftMargin = dp(6);
+            outRow.addView(t, lp);
+            outs[i] = t;
+        }
+        card.addView(outRow);
+
+        final LinearLayout scenarios = new LinearLayout(this);
+        scenarios.setOrientation(LinearLayout.VERTICAL);
+        scenarios.setPadding(0, dp(8), 0, 0);
+        card.addView(scenarios);
+        final TextView[] scen = new TextView[5];
+        for (int i = 0; i < 5; i++) {
+            scen[i] = tv("", 11, MUTED, false);
+            scen[i].setPadding(0, dp(1), 0, dp(1));
+            scenarios.addView(scen[i]);
+        }
+
+        final Runnable update = new Runnable() {
+            @Override public void run() {
+                SubjectStat st = map.get(subject[0]);
+                if (st == null) st = map.get("Все предметы");
+                subjectLabel.setText(subject[0]);
+                futureLabel.setText(String.valueOf(future[0]));
+                styleCalcChip(tchips[0], target[0] == 3);
+                styleCalcChip(tchips[1], target[0] == 4);
+                styleCalcChip(tchips[2], target[0] == 5);
+
+                double s = st.sum;
+                double w = st.weight;
+                double avg = st.avg();
+                int grade = target[0];
+                int proj = Stats.gradeOf(avg);
+                double req = Stats.requiredAverage(s, w, grade, future[0]);
+                int min = Stats.minMarks(s, w, grade);
+
+                if (st.weight <= 0) {
+                    big.setText("—");
+                    big.setTextColor(MUTED);
+                    explanation.setText("По этому предмету пока нет оценок с баллом");
+                    current.setText("");
+                } else if (min == 0) {
+                    big.setText("уже есть");
+                    big.setTextColor(GREEN);
+                    boolean safe2 = Stats.projectedAfter(s, w, 2) >= Stats.thresholdFor(grade);
+                    explanation.setText("Средний " + String.format(Locale.US, "%.2f", avg)
+                            + " уже даёт " + grade + "."
+                            + (safe2 ? " Даже двойка не помешает." : ""));
+                    current.setText("Сейчас " + String.format(Locale.US, "%.2f", avg)
+                            + " · выйдет " + proj + " · оценок: " + st.scored());
+                } else if (req > 5.0001) {
+                    big.setText("> 5");
+                    big.setTextColor(RED);
+                    explanation.setText("За " + future[0] + " "
+                            + plural(future[0], "оценку", "оценки", "оценок")
+                            + " не выйдет: нужно ещё " + min + " "
+                            + plural(min, "пятёрка", "пятёрки", "пятёрок") + " подряд");
+                    current.setText("Сейчас " + String.format(Locale.US, "%.2f", avg)
+                            + " · выйдет " + proj + " · оценок: " + st.scored());
+                } else {
+                    big.setText(String.format(Locale.US, "%.2f", req));
+                    big.setTextColor(req <= 4 ? GREEN : req <= 4.8 ? AMBER : RED);
+                    explanation.setText("средний балл за " + future[0] + " "
+                            + plural(future[0], "оценку", "оценки", "оценок")
+                            + ", чтобы вышло " + grade);
+                    current.setText("Сейчас " + String.format(Locale.US, "%.2f", avg)
+                            + " · выйдет " + proj + " · оценок: " + st.scored());
+                }
+
+                if (w <= 0) {
+                    needLine.setText("");
+                } else if (min <= 0) {
+                    needLine.setText("До цели уже хватает — пятёрки не обязательны");
+                    needLine.setTextColor(GREEN);
+                } else {
+                    needLine.setText("Пятёрок подряд до цели: " + min);
+                    needLine.setTextColor(MUTED);
+                }
+                for (int i = 0; i < outs.length; i++) {
+                    double p = Stats.projectedAfter(s, w, outMarks[i]);
+                    outs[i].setText(outMarks[i] + " → "
+                            + (w > 0 ? String.format(Locale.US, "%.2f", p) : "—"));
+                }
+
+                for (int i = 0; i < 5; i++) {
+                    int n = i + 1;
+                    double r = Stats.requiredAverage(s, w, grade, n);
+                    String txt;
+                    if (w <= 0) {
+                        txt = n + " → —";
+                    } else if (r > 5.0001) {
+                        txt = n + " → нужно больше 5";
+                    } else if (r <= 2) {
+                        txt = n + " → хватит любой";
+                    } else {
+                        txt = n + " → " + String.format(Locale.US, "%.2f", r);
+                    }
+                    scen[i].setText(txt);
+                    scen[i].setTextColor(w <= 0 ? MUTED
+                            : r > 5.0001 ? RED : r <= 2 ? GREEN : MUTED);
+                }
+            }
+        };
+
+        pick.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                int checked = names.indexOf(subject[0]);
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Предмет")
+                        .setSingleChoiceItems(names.toArray(new String[0]), checked,
+                                new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int which) {
+                                subject[0] = names.get(which);
+                                statsSubject = subject[0];
+                                prefs.edit().putString("statsSubject", statsSubject).apply();
+                                d.dismiss();
+                                update.run();
+                            }
+                        })
+                        .setNegativeButton("Отмена", null)
+                        .show();
+            }
+        });
+
+        minus.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (future[0] <= 1) return;
+                future[0]--;
+                statsFuture = future[0];
+                prefs.edit().putInt("statsFuture", statsFuture).apply();
+                update.run();
+            }
+        });
+        plus.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (future[0] >= 10) return;
+                future[0]++;
+                statsFuture = future[0];
+                prefs.edit().putInt("statsFuture", statsFuture).apply();
+                update.run();
+            }
+        });
+
+        refresh[0] = update;
+        update.run();
+        return card;
+    }
+
+    private void styleCalcChip(TextView t, boolean sel) {
+        t.setTextColor(chipInk(sel));
+        t.setTypeface(sel ? fontSerifBold : fontMedium);
+        t.setBackground(chipBg(sel, SURFACE2));
+    }
+
+    // ------------------------------------------------------------- ДЗ в итогах
+
+    private void renderHwStats(LinearLayout content, JSONArray items) {
+        if (items.length() == 0) {
+            content.addView(sectionHeader("ДОМАШНЕЕ ЗАДАНИЕ", 0));
+            content.addView(emptyCard("Заданий нет",
+                    "За последние 30 дней и на две недели вперёд ничего нет"));
+            return;
+        }
+
+        content.addView(sectionHeader("ДОМАШНЕЕ ЗАДАНИЕ", 0));
+        TextView range = tv("30 дней назад и 2 недели вперёд · "
+                + "галочки ставятся на этом телефоне", 10, MUTED, false);
+        range.setPadding(dp(4), 0, dp(4), dp(6));
+        content.addView(range);
+        content.addView(hwProgressCard(items));
+
+        Map<String, int[]> bySubject = new LinkedHashMap<>();
+        List<JSONObject> undone = new ArrayList<>();
+        String today = today();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject h = items.optJSONObject(i);
+            if (h == null) continue;
+            String name = Api.s(h, "subject");
+            if (name.isEmpty()) name = "Без предмета";
+            int[] n = bySubject.get(name);
+            if (n == null) {
+                n = new int[]{0, 0};
+                bySubject.put(name, n);
+            }
+            n[0]++;
+            if (hwDone(h)) {
+                n[1]++;
+            } else {
+                undone.add(h);
+            }
+        }
+
+        List<String> subs = new ArrayList<>(bySubject.keySet());
+        Collections.sort(subs, new Comparator<String>() {
+            @Override public int compare(String a, String b) {
+                int[] x = bySubject.get(a);
+                int[] y = bySubject.get(b);
+                int lx = x[0] - x[1];
+                int ly = y[0] - y[1];
+                if (lx != ly) return ly - lx;
+                return a.compareToIgnoreCase(b);
+            }
+        });
+
+        if (!subs.isEmpty()) {
+            LinearLayout card = card(SURFACE);
+            card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+            card.addView(tv("По предметам", 15, TEXT, true));
+            card.addView(tv("сколько сделано из заданного", 11, MUTED, false));
+            int limit = Math.min(subs.size(), 8);
+            for (int i = 0; i < limit; i++) {
+                String name = subs.get(i);
+                int[] n = bySubject.get(name);
+                card.addView(hwSubjectStatRow(name, n[1], n[0]));
+            }
+            if (subs.size() > limit) {
+                TextView more = tv("и ещё " + (subs.size() - limit) + " "
+                        + plural(subs.size() - limit, "предмет", "предмета", "предметов"),
+                        11, MUTED, false);
+                more.setPadding(0, dp(6), 0, 0);
+                card.addView(more);
+            }
+            content.addView(card);
+        }
+
+        Collections.sort(undone, new Comparator<JSONObject>() {
+            @Override public int compare(JSONObject a, JSONObject b) {
+                int c = Api.s(a, "date").compareTo(Api.s(b, "date"));
+                if (c != 0) return c;
+                return Api.s(a, "subject").compareTo(Api.s(b, "subject"));
+            }
+        });
+
+        content.addView(sectionHeader("НЕ СДЕЛАНО", undone.size()));
+        if (undone.isEmpty()) {
+            content.addView(emptyCard("Всё сделано",
+                    "Среди заданий за 30 дней и на две недели вперёд"));
+        } else {
+            LinearLayout card = card(SURFACE);
+            card.setPadding(dp(8), dp(4), dp(8), dp(4));
+            int limit = Math.min(undone.size(), 12);
+            for (int i = 0; i < limit; i++) {
+                final JSONObject h = undone.get(i);
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(6), dp(9), dp(6), dp(9));
+
+                row.addView(hwDoneBox(h, new Runnable() {
+                    @Override public void run() {
+                        if (tab == TAB_STATS) {
+                            if (statsScroll != null) statsScrollY = statsScroll.getScrollY();
+                            renderTab();
+                        }
+                    }
+                }), new LinearLayout.LayoutParams(dp(28), dp(28)));
+
+                LinearLayout body = new LinearLayout(this);
+                body.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                blp.leftMargin = dp(10);
+                row.addView(body, blp);
+
+                LinearLayout top = new LinearLayout(this);
+                top.setOrientation(LinearLayout.HORIZONTAL);
+                top.setGravity(Gravity.CENTER_VERTICAL);
+                String subject = Api.s(h, "subject");
+                TextView s = tv(subject.isEmpty() ? "Задание" : subject, 13, TEXT, true);
+                s.setMaxLines(1);
+                s.setEllipsize(TextUtils.TruncateAt.END);
+                top.addView(s, new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                String date = Api.s(h, "date");
+                int dc = date.compareTo(today) < 0 ? RED : MUTED;
+                top.addView(tv(hwDateLabel(date), 10, dc, false));
+                body.addView(top);
+
+                String text = Api.s(h, "text").trim();
+                if (text.isEmpty()) text = "(см. материалы)";
+                TextView t = tv(text, 11, MUTED, false);
+                t.setMaxLines(2);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                t.setPadding(0, dp(2), 0, 0);
+                body.addView(t);
+
+                card.addView(row);
+            }
+            content.addView(card);
+            if (undone.size() > limit) {
+                TextView more = tv("Показаны первые " + limit + " из " + undone.size()
+                        + ". Остальные — на вкладке ДЗ.", 11, MUTED, false);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.topMargin = dp(6);
+                content.addView(more, lp);
+            }
+        }
+    }
+
+    private View hwSubjectStatRow(String name, int done, int total) {
+        int percent = total > 0 ? Math.round(done * 100f / total) : 0;
+        int color = percent >= 80 ? GREEN : percent >= 50 ? AMBER : RED;
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(dp(4), dp(8), dp(4), dp(8));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView n = tv(name, 13, TEXT, false);
+        n.setMaxLines(1);
+        n.setEllipsize(TextUtils.TruncateAt.END);
+        top.addView(n, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        top.addView(tv(done + " / " + total, 12, color, true));
+        row.addView(top);
+
+        ProgressBar pb = new ProgressBar(this, null,
+                android.R.attr.progressBarStyleHorizontal);
+        pb.setMax(Math.max(1, total));
+        pb.setProgress(done);
+        pb.setProgressTintList(ColorStateList.valueOf(color));
+        pb.setProgressBackgroundTintList(ColorStateList.valueOf(SURFACE2));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(5));
+        lp.topMargin = dp(5);
+        row.addView(pb, lp);
+        return row;
+    }
+
     // ------------------------------------------------------------- профиль
 
     private void fetchProfile(boolean force) {
@@ -4311,11 +6408,11 @@ public final class MainActivity extends Activity {
             String raw = prefs.getString("profile", null);
             if (raw != null) {
                 try {
+                    // Показываем сохранённый профиль сразу, но сеть всё
+                    // равно спрашиваем: имя, класс и школа могли измениться.
                     applyProfile(new JSONObject(raw));
-                    profileLoading = false;
                     if (tab == TAB_MORE) renderTab();
                     else updateChrome();
-                    return;
                 } catch (Exception ignored) {
                 }
             }
@@ -4356,18 +6453,35 @@ public final class MainActivity extends Activity {
         JSONObject kid = selectedChild(kids);
 
         if (prof != null) {
-            studentName = joinNonEmpty(" ",
+            parentName = joinNonEmpty(" ",
                     Api.s(prof, "last_name"), Api.s(prof, "first_name"),
                     Api.s(prof, "middle_name"));
         }
+
+        // Родитель: в profile — взрослый, ребёнок отдельно в children.
+        // Надёжнее всего роль из cookie, иначе — несколько детей в профиле.
+        String profId = prof == null ? "" : Api.s(prof, "id");
+        String kidId = kid == null ? "" : Api.s(kid, "id");
+        if (Api.isParentRole()) parentAccount = true;
+        else if (Api.isStudentRole()) parentAccount = false;
+        else parentAccount = kids != null && kids.length() > 1;
+        Api.setParentAccount(parentAccount);
+
+        studentName = parentName;
         studentId = "";
         if (kid != null) {
             studentClass = Api.s(kid, "class_name");
-            studentId = Api.s(kid, "id");
+            studentId = kidId;
             JSONObject school = kid.optJSONObject("school");
             studentSchool = school == null ? "" : Api.s(school, "short_name");
+            if (parentAccount) {
+                String kidName = joinNonEmpty(" ",
+                        Api.s(kid, "last_name"), Api.s(kid, "first_name"),
+                        Api.s(kid, "middle_name"));
+                if (!kidName.isEmpty()) studentName = kidName;
+            }
         }
-        if (studentId.isEmpty() && prof != null) studentId = Api.s(prof, "id");
+        if (studentId.isEmpty()) studentId = profId;
     }
 
     private JSONObject selectedChild(JSONArray kids) {
@@ -4424,7 +6538,7 @@ public final class MainActivity extends Activity {
 
     private View authCard(String title, String text) {
         LinearLayout card = card(SURFACE);
-        card.setPadding(dp(18), dp(18), dp(18), dp(16));
+        card.setPadding(dp(PAD_SCREEN), dp(18), dp(PAD_SCREEN), dp(16));
 
         TextView h = tv(title, 18, TEXT, true);
         card.addView(h);
@@ -4454,8 +6568,8 @@ public final class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(14), dp(10), dp(14), dp(10));
-        card.setBackground(roundBg(ERR_BG, 3, ERR_STROKE));
+        card.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+        card.setBackground(roundBg(ERR_BG, RADIUS_CARD, ERR_STROKE));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(8);
@@ -4479,7 +6593,7 @@ public final class MainActivity extends Activity {
 
     private View errorCard(Exception e, final Runnable retry) {
         LinearLayout card = card(SURFACE);
-        card.setPadding(dp(18), dp(18), dp(18), dp(16));
+        card.setPadding(dp(PAD_SCREEN), dp(18), dp(PAD_SCREEN), dp(16));
 
         TextView h = tv("Не удалось загрузить", 17, TEXT, true);
         card.addView(h);
@@ -4503,7 +6617,7 @@ public final class MainActivity extends Activity {
 
     private View emptyCard(String title, String sub) {
         LinearLayout card = card(SURFACE);
-        card.setPadding(dp(18), dp(24), dp(18), dp(24));
+        card.setPadding(dp(PAD_SCREEN), dp(20), dp(PAD_SCREEN), dp(20));
 
         TextView h = tv(title, 15, TEXT, true);
         h.setGravity(Gravity.CENTER);
@@ -4593,11 +6707,33 @@ public final class MainActivity extends Activity {
         private boolean uploading;
         private final List<PickedPhoto> pending = new ArrayList<>();
         private LinearLayout attachBox;
+        // Журнал последней отправки: по нему видно, на каком шаге всё
+        // встало, даже если МЭШ ничего не ответил. Он же показывается в
+        // карточке — на телефоне нет logcat.
+        private final List<String> log = new ArrayList<>();
 
         LessonDialog(JSONObject lesson) {
             super(MainActivity.this);
             this.lesson = lesson;
             this.lessonId = Api.s(lesson, "id");
+        }
+
+        private void logLine(String s) {
+            log.add(new java.text.SimpleDateFormat("HH:mm:ss",
+                    java.util.Locale.ROOT).format(new java.util.Date()) + "  " + s);
+            while (log.size() > 40) log.remove(0);
+        }
+
+        // Пишет шаг в журнал и в текст прогресса: если загрузка встанет,
+        // на экране будет видно, на чём именно.
+        private void step(final ProgressDialog pd, String s) {
+            logLine(s);
+            if (pd == null) return;
+            ui.post(new Runnable() {
+                @Override public void run() {
+                    if (pd.isShowing()) pd.setMessage("Отправляю работу…\n" + s);
+                }
+            });
         }
 
         @Override
@@ -4762,6 +6898,47 @@ public final class MainActivity extends Activity {
         private void renderAttachment() {
             if (attachBox == null) return;
             attachBox.removeAllViews();
+            renderAttachmentBody();
+            addJournal();
+        }
+
+        // Журнал последней попытки. Скрывать его бессмысленно: именно он
+        // показывает, где встало, когда МЭШ молчит.
+        private void addJournal() {
+            if (log.isEmpty()) return;
+            TextView h = tv("Журнал отправки", 10, MUTED, true);
+            h.setLetterSpacing(0.08f);
+            h.setPadding(0, dp(14), 0, dp(4));
+            attachBox.addView(h);
+
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < log.size(); i++) {
+                sb.append(log.get(i)).append('\n');
+            }
+            final String text = "урок " + lessonId + "\n" + sb;
+            TextView body = tv(sb.toString().trim(), 10, MUTED, false);
+            body.setTextIsSelectable(true);
+            attachBox.addView(body);
+
+            TextView copy = tv("Скопировать журнал", 10, ACCENT, true);
+            copy.setPadding(0, dp(8), 0, 0);
+            copy.setClickable(true);
+            copy.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    ClipboardManager cm = (ClipboardManager)
+                            getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("журнал", text));
+                        toast("Журнал скопирован");
+                    }
+                }
+            });
+            attachBox.addView(copy);
+        }
+
+        private void renderAttachmentBody() {
+            if (attachBox == null) return;
+            attachBox.removeAllViews();
 
             // Пока грузится — молчим: прикрепление работы не должно быть
             // главным на экране урока.
@@ -4795,7 +6972,18 @@ public final class MainActivity extends Activity {
                     ? null : studentWork.optJSONArray("files");
             boolean hasFiles = files != null && files.length() > 0;
 
-            if (!window && !hasFiles) return;
+            if (!window && !hasFiles) {
+                // Раньше секция просто исчезала, и казалось, что прикрепить
+                // нечего. Показываем то же объяснение, что и в МЭШ.
+                for (int i = 0; i < pending.size(); i++) {
+                    attachBox.addView(pendingRow(i));
+                }
+                TextView hint = tv("Загрузить работу можно во время урока "
+                        + "и в течение 5 минут после завершения", 11, MUTED, false);
+                hint.setPadding(0, dp(12), 0, dp(2));
+                attachBox.addView(hint);
+                return;
+            }
 
             if (hasFiles) {
                 TextView lbl = tv("Работа на проверке", 11, MUTED, true);
@@ -4874,9 +7062,10 @@ public final class MainActivity extends Activity {
             n.setEllipsize(TextUtils.TruncateAt.MIDDLE);
             body.addView(n);
 
-            long size = f.optLong("size", 0);
-            String by = Api.s(f, "uploaded_by");
-            String desc = "TEACHER".equals(by) ? "от учителя" : "мой файл";
+            long size = Api.numLong(f, "size");
+            String by = Api.s(f, "uploaded_by").trim();
+            boolean fromTeacher = by.equalsIgnoreCase("teacher");
+            String desc = fromTeacher ? "от учителя" : "мой файл";
             if (size > 0) desc += "  ·  " + fileSize(size);
             TextView s = tv(desc, 10, MUTED, false);
             body.addView(s);
@@ -4890,7 +7079,7 @@ public final class MainActivity extends Activity {
                 }
             });
 
-            if (window && !"TEACHER".equals(by)) {
+            if (window && !fromTeacher) {
                 ImageView del = icon(R.drawable.ic_close, MUTED, 16);
                 del.setPadding(dp(8), dp(8), dp(8), dp(8));
                 del.setBackground(rippleBg(0x00000000, 20));
@@ -4979,7 +7168,14 @@ public final class MainActivity extends Activity {
         }
 
         void addPhotos(final List<Uri> uris) {
-            if (uploading || uris == null || uris.isEmpty()) return;
+            if (uploading) {
+                toast("Идёт отправка — дождитесь её окончания");
+                return;
+            }
+            if (uris == null || uris.isEmpty()) {
+                toast("Фото не выбрано");
+                return;
+            }
             int existing = 0;
             if (studentWork != null) {
                 JSONArray f = studentWork.optJSONArray("files");
@@ -4992,6 +7188,7 @@ public final class MainActivity extends Activity {
             }
             final List<Uri> take = new ArrayList<>(
                     uris.subList(0, Math.min(room, uris.size())));
+            logLine("выбрано фото: " + uris.size() + ", беру " + take.size());
             toast("Готовлю фото…");
             if (exec.isShutdown()) return;
             exec.execute(new Runnable() {
@@ -5003,8 +7200,11 @@ public final class MainActivity extends Activity {
                             out.add(readPhoto(u));
                         } catch (Exception e) {
                             failed++;
+                            logLine("фото не прочитано: "
+                                    + (e.getMessage() == null ? "?" : e.getMessage()));
                         }
                     }
+                    logLine("прочитано фото: " + out.size() + " из " + take.size());
                     final int bad = failed;
                     ui.post(new Runnable() {
                         @Override public void run() {
@@ -5038,7 +7238,14 @@ public final class MainActivity extends Activity {
         }
 
         private void sendWorkNow() {
-            if (uploading || pending.isEmpty()) return;
+            if (uploading) {
+                toast("Уже отправляю…");
+                return;
+            }
+            if (pending.isEmpty()) {
+                toast("Нет фото для отправки");
+                return;
+            }
             uploading = true;
 
             final ProgressDialog pd = new ProgressDialog(MainActivity.this);
@@ -5048,9 +7255,11 @@ public final class MainActivity extends Activity {
 
             final List<PickedPhoto> files = new ArrayList<>(pending);
             final Integer var = variant;
-            final String workIdNow = studentWork == null
-                    ? "" : Api.s(studentWork, "student_work_id");
+            final String workIdNow = Api.workId(studentWork);
             final Integer oldVariant = workVariant(studentWork);
+            step(pd, "старт: фото " + files.size()
+                    + (workIdNow.isEmpty() ? ", работы ещё нет"
+                    : ", работа " + workIdNow));
 
             if (exec.isShutdown()) {
                 pd.dismiss();
@@ -5063,12 +7272,30 @@ public final class MainActivity extends Activity {
                         Api api = Api.fromCookies();
                         String workId = workIdNow;
                         if (workId.isEmpty()) {
-                            JSONObject created = api.createStudentWork(lessonId, var);
-                            workId = Api.s(created, "id");
-                            if (workId.isEmpty()) {
-                                throw new Api.ApiException("МЭШ не вернул id работы");
+                            step(pd, "создаю работу в МЭШ…");
+                            try {
+                                JSONObject created = api.createStudentWork(lessonId, var);
+                                workId = Api.workId(created);
+                                step(pd, "работа создана: " + workId);
+                            } catch (Api.ApiException e) {
+                                // 409 — работа уже создана (например, с другого
+                                // устройства или при повторной отправке).
+                                if (e.status == 409) {
+                                    workId = api.existingWorkId(lessonId);
+                                    step(pd, "работа уже была: " + workId);
+                                } else {
+                                    throw new Api.ApiException(e.status,
+                                            "не удалось создать работу: "
+                                                    + e.getMessage());
+                                }
                             }
-                        } else if (var != null
+                            if (workId.isEmpty()) {
+                                throw new Api.ApiException(
+                                        "работа уже создана, но МЭШ не отдал её id — "
+                                                + "закройте и снова откройте урок");
+                            }
+                        }
+                        if (var != null
                                 && (oldVariant == null || !oldVariant.equals(var))) {
                             try {
                                 api.updateVariant(workId, var);
@@ -5078,54 +7305,117 @@ public final class MainActivity extends Activity {
 
                         int order = nextOrder(studentWork);
                         JSONArray regs = new JSONArray();
+                        List<PickedPhoto> done = new ArrayList<>();
                         int failed = 0;
+                        String firstError = null;
                         for (PickedPhoto p : files) {
+                            final String fname = p.name;
+                            step(pd, "файл " + fname + ": прошу ссылку в хранилище");
                             try {
-                                JSONObject acc = api.storageAccess(workId);
+                                JSONObject acc;
+                                try {
+                                    acc = api.storageAccess(workId);
+                                } catch (Api.ApiException e) {
+                                    if (e.status == 400) {
+                                        // 400 — работа уже сдана или дедлайн прошёл.
+                                        throw new Api.ApiException(e.status,
+                                                "МЭШ не открыл хранилище: "
+                                                        + e.getMessage());
+                                    }
+                                    acc = api.storageAccess(workId);  // сеть — один повтор
+                                }
                                 String link = Api.s(acc, "file_link");
                                 String tok = Api.s(acc, "token");
                                 String uuid = Api.s(acc, "file_uuid");
+                                logLine("  ссылка: " + (link.isEmpty() ? "нет"
+                                        : link.replaceAll("\\?.*$", "")
+                                                .replaceAll("^https?://", ""))
+                                        + ", token: " + (tok.isEmpty() ? "нет" : "есть")
+                                        + ", uuid: " + (uuid.isEmpty() ? "нет" : "есть"));
                                 if (link.isEmpty() || tok.isEmpty() || uuid.isEmpty()) {
-                                    throw new Api.ApiException("нет доступа к хранилищу");
+                                    throw new Api.ApiException(
+                                            "хранилище не выдало ссылку на файл");
                                 }
-                                api.uploadFile(link, tok, p.name, "image/jpeg", p.data);
+                                try {
+                                    step(pd, "файл " + fname + ": заливаю "
+                                            + fileSize(p.data.length));
+                                    api.uploadFile(link, tok, p.name,
+                                            "image/jpeg", p.data);
+                                    logLine("  залито: " + fileSize(p.data.length));
+                                } catch (Exception e) {
+                                    throw new Api.ApiException("фото не загрузилось: "
+                                            + (e.getMessage() == null ? "?" : e.getMessage()));
+                                }
+                                String ext = "jpg";
+                                int dot = p.name.lastIndexOf('.');
+                                if (dot > 0 && dot < p.name.length() - 1) {
+                                    ext = p.name.substring(dot + 1).toLowerCase();
+                                }
                                 JSONObject f = new JSONObject();
                                 Api.put(f, "file_uuid", uuid);
                                 Api.put(f, "file_name", p.name);
                                 Api.put(f, "order_number", order++);
                                 Api.put(f, "size", p.data.length);
-                                Api.put(f, "extension", "jpg");
+                                Api.put(f, "extension", ext);
                                 regs.put(f);
+                                done.add(p);
                             } catch (Exception e) {
                                 failed++;
+                                logLine("  ошибка: " + e.getMessage());
+                                if (firstError == null) firstError = e.getMessage();
                             }
                         }
 
-                        if (regs.length() > 0) api.upsertFiles(workId, regs);
+                        if (regs.length() > 0) {
+                            step(pd, "прикрепляю файлы к работе…");
+                            try {
+                                api.upsertFiles(workId, regs);
+                                logLine("  прикреплено файлов: " + regs.length());
+                            } catch (Exception e) {
+                                throw new Api.ApiException(
+                                        "файлы загружены, но МЭШ не принял их: "
+                                                + (e.getMessage() == null
+                                                ? "?" : e.getMessage()));
+                            }
+                        }
 
+                        final List<PickedPhoto> sent = done;
                         final int bad = failed;
+                        final String why = firstError;
                         ui.post(new Runnable() {
                             @Override public void run() {
                                 pd.dismiss();
                                 uploading = false;
+                                if (!sent.isEmpty()) pending.removeAll(sent);
                                 if (bad == files.size()) {
-                                    toast("Не удалось отправить работу");
+                                    String msg = why == null || why.isEmpty()
+                                            ? "Не удалось отправить работу" : why;
+                                    errorDialog(new Exception(msg));
+                                } else if (bad > 0) {
+                                    String msg = "Отправлено " + sent.size()
+                                            + " из " + files.size()
+                                            + " фото. Остальные можно попробовать ещё раз.";
+                                    if (why != null && !why.isEmpty()) {
+                                        msg += "\n\n" + why;
+                                    }
+                                    errorDialog(new Exception(msg));
                                 } else {
-                                    pending.clear();
-                                    toast(bad == 0
-                                            ? "Работа отправлена на проверку"
-                                            : "Отправлено, но " + bad + " фото не загрузились");
+                                    logLine("готово: работа отправлена");
+                                    toast("Работа отправлена на проверку");
                                 }
+                                renderAttachment();
                                 loadDetails();
                                 dayData = null;
                                 scheduleDayLoad(true);
                             }
                         });
                     } catch (final Exception e) {
+                        logLine("сбой: " + e.getMessage());
                         ui.post(new Runnable() {
                             @Override public void run() {
                                 pd.dismiss();
                                 uploading = false;
+                                renderAttachment();
                                 errorDialog(e);
                             }
                         });
@@ -5141,7 +7431,10 @@ public final class MainActivity extends Activity {
                 if (files != null) {
                     for (int i = 0; i < files.length(); i++) {
                         JSONObject f = files.optJSONObject(i);
-                        if (f != null) max = Math.max(max, f.optInt("ordinal", 0));
+                        if (f == null) continue;
+                        int n = (int) Api.numLong(f, "ordinal");
+                        if (n == 0) n = (int) Api.numLong(f, "order_number");
+                        max = Math.max(max, n);
                     }
                 }
             }
@@ -5163,8 +7456,7 @@ public final class MainActivity extends Activity {
         }
 
         private void deleteFile(final String fileId) {
-            final String workId = studentWork == null
-                    ? "" : Api.s(studentWork, "student_work_id");
+            final String workId = Api.workId(studentWork);
             if (workId.isEmpty()) return;
             final ProgressDialog pd = new ProgressDialog(MainActivity.this);
             pd.setMessage("Удаляю…");
@@ -5203,15 +7495,31 @@ public final class MainActivity extends Activity {
         }
 
         private boolean isWorkWindowOpen() {
+            // Нативное окно: begin_utc … end_utc + 5 минут. Это секунды UTC,
+            // поэтому неважно, в каком часовом поясе телефон и как он
+            // округляет локальное время.
+            long now = System.currentTimeMillis();
+            long begin = Api.numLong(details, "begin_utc") * 1000L;
+            long end = Api.numLong(details, "end_utc") * 1000L;
+            if (begin <= 0 || end <= 0) {
+                begin = Api.numLong(lesson, "begin_utc") * 1000L;
+                end = Api.numLong(lesson, "end_utc") * 1000L;
+            }
+            if (begin > 0 && end > 0) {
+                return now >= begin && now <= end + 5 * 60 * 1000L;
+            }
+
+            // Запасной путь для ответов без UTC-полей: локальные HH:MM.
             String date = Api.s(details, "date");
+            if (date.isEmpty()) date = Api.s(lesson, "date");
             if (!date.isEmpty() && !date.equals(today())) return false;
-            String begin = Api.s(details, "begin_time");
-            String end = Api.s(details, "end_time");
-            if (begin.isEmpty()) begin = Api.s(lesson, "begin");
-            if (end.isEmpty()) end = Api.s(lesson, "end");
-            if (begin.isEmpty() || end.isEmpty()) return false;
-            int now = nowMinutes();
-            return now >= toMinutes(begin) && now <= toMinutes(end) + 5;
+            String beginTime = Api.s(details, "begin_time");
+            String endTime = Api.s(details, "end_time");
+            if (beginTime.isEmpty()) beginTime = Api.s(lesson, "begin");
+            if (endTime.isEmpty()) endTime = Api.s(lesson, "end");
+            if (beginTime.isEmpty() || endTime.isEmpty()) return false;
+            int nowMin = nowMinutes();
+            return nowMin >= toMinutes(beginTime) && nowMin <= toMinutes(endTime) + 5;
         }
     }
 
@@ -5239,17 +7547,20 @@ public final class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
-        row.setPadding(dp(16), dp(12), dp(16), dp(12));
-        row.setBackground(rippleBg(ACCENT, 3));
+        row.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+        row.setBackground(accentRipple(RADIUS_CARD));
         row.setClickable(true);
 
         if (iconRes != 0) {
-            ImageView ic = icon(iconRes, ON_ACCENT, 16);
+            ImageView ic = icon(iconRes, accentInk(), 16);
             row.addView(ic, new LinearLayout.LayoutParams(dp(16), dp(16)));
         }
 
-        TextView t = tvSans(label, 14, ON_ACCENT, true);
+        TextView t = tvSans(label, 14, accentInk(), true);
         t.setGravity(Gravity.CENTER);
+        t.setMaxLines(2);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        row.setMinimumHeight(dp(44));
         if (iconRes != 0) t.setPadding(dp(8), 0, 0, 0);
         row.addView(t);
 
@@ -5263,9 +7574,9 @@ public final class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
-        row.setPadding(dp(14), dp(11), dp(14), dp(11));
+        row.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
         row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x1F2B2A26),
-                roundBg(SURFACE2, 3, STROKE), null));
+                roundBg(SURFACE2, RADIUS_CARD, STROKE), null));
         row.setClickable(true);
 
         if (iconRes != 0) {
@@ -5275,6 +7586,9 @@ public final class MainActivity extends Activity {
 
         TextView t = tvSans(label, 13, TEXT, true);
         t.setGravity(Gravity.CENTER);
+        t.setMaxLines(2);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        row.setMinimumHeight(dp(44));
         if (iconRes != 0) t.setPadding(dp(7), 0, 0, 0);
         row.addView(t);
 
@@ -5590,7 +7904,7 @@ public final class MainActivity extends Activity {
                             iv.setImageBitmap(bitmaps.get(i));
                             iv.setAdjustViewBounds(true);
                             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                            iv.setBackground(roundBg(SURFACE, 2, STROKE));
+                            iv.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
                             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                     ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -5745,6 +8059,100 @@ public final class MainActivity extends Activity {
         });
     }
 
+    /**
+     * Диагностика темы ЦДЗ: сайт огромный, и глазами по скриншоту не видно,
+     * какой именно элемент остался светлым. Долгое нажатие на луну отдаёт
+     * список таких элементов, его можно скопировать и прислать.
+     */
+    private void themeReport(final WebView web) {
+        toast("Собираю отчёт…");
+        web.evaluateJavascript(
+                "(window.__schPaper&&window.__schPaper.report)"
+                        + "?window.__schPaper.report():''",
+                new ValueCallback<String>() {
+                    @Override public void onReceiveValue(String raw) {
+                        String text = unquoteJson(raw);
+                        if (text == null || text.trim().isEmpty()) {
+                            toast("Отчёт не готов: страница ещё грузится");
+                            return;
+                        }
+                        showThemeReport(text);
+                    }
+                });
+    }
+
+    private static String unquoteJson(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim();
+        if (s.isEmpty() || "null".equals(s)) return "";
+        if (s.charAt(0) == '"') {
+            try {
+                return new JSONArray("[" + s + "]").optString(0);
+            } catch (Exception e) {
+                return s;
+            }
+        }
+        return s;
+    }
+
+    private void showThemeReport(final String text) {
+        final Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(roundBg(BG, 4, STROKE));
+        root.setPadding(dp(16), dp(14), dp(16), dp(10));
+
+        root.addView(tvSerif("Отчёт о теме", 20, TEXT, true));
+        TextView hint = tv("Скопируй и пришли: по нему видно, какие элементы "
+                + "страницы остались светлыми.", 12, MUTED, false);
+        hint.setPadding(0, dp(4), 0, dp(8));
+        root.addView(hint);
+
+        TextView body = tv(text, 11, TEXT, false);
+        body.setTextIsSelectable(true);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(body);
+        root.addView(sv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, dp(10), 0, 0);
+        row.addView(secondaryButton("Скопировать", new Runnable() {
+            @Override public void run() {
+                ClipboardManager cm = (ClipboardManager)
+                        getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("Отчёт о теме", text));
+                    toast("Отчёт скопирован");
+                }
+            }
+        }));
+        row.addView(secondaryButton("Поделиться", new Runnable() {
+            @Override public void run() {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(i, "Отчёт о теме"));
+            }
+        }));
+        root.addView(row);
+
+        d.setContentView(root);
+        Window win = d.getWindow();
+        if (win != null) {
+            win.setBackgroundDrawable(new ColorDrawable(0x00000000));
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams();
+            lp.copyFrom(win.getAttributes());
+            lp.width = WindowManager.LayoutParams.MATCH_PARENT;
+            lp.height = WindowManager.LayoutParams.MATCH_PARENT;
+            win.setAttributes(lp);
+        }
+        d.show();
+    }
+
     private String cdzTheme() {
         if (cdzThemeJs != null) return cdzThemeJs;
         try (InputStream in = getAssets().open("cdz-paper.js")) {
@@ -5785,6 +8193,19 @@ public final class MainActivity extends Activity {
             @Override public void onClick(View v) { d.dismiss(); }
         });
         head.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+
+        final ImageView themeBtn = icon(R.drawable.ic_theme,
+                cdzDark ? ACCENT : MUTED, 20);
+        themeBtn.setPadding(dp(10), dp(10), dp(10), dp(10));
+        themeBtn.setBackground(rippleBg(0x00000000, 20));
+        themeBtn.setContentDescription(cdzDark ? "Светлая тема" : "Тёмная тема");
+        head.addView(themeBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
+
+        final ImageView reloadBtn = icon(R.drawable.ic_refresh, MUTED, 20);
+        reloadBtn.setPadding(dp(10), dp(10), dp(10), dp(10));
+        reloadBtn.setBackground(rippleBg(0x00000000, 20));
+        reloadBtn.setContentDescription("Обновить задание");
+        head.addView(reloadBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
         root.addView(head);
 
         View line = new View(this);
@@ -5796,6 +8217,10 @@ public final class MainActivity extends Activity {
                 android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
         progress.setProgress(0);
+        progress.setProgressTintList(
+                android.content.res.ColorStateList.valueOf(ACCENT));
+        progress.setProgressBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(DIVIDER));
         root.addView(progress, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
 
@@ -5813,6 +8238,66 @@ public final class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setUserAgentString(Api.UA);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+
+        web.setBackgroundColor(cdzDark ? CDZ_BG : BG);
+
+        // Своя заставка вместо «внутренней» загрузки ЦДЗ: та появляется
+        // белой полосой в верхней части экрана, пока сайт не докрасился.
+        final LinearLayout loading = new LinearLayout(this);
+        loading.setOrientation(LinearLayout.VERTICAL);
+        loading.setGravity(Gravity.CENTER);
+        loading.setBackgroundColor(cdzDark ? CDZ_BG : BG);
+
+        final ProgressBar spinner = new ProgressBar(this);
+        spinner.setIndeterminateTintList(
+                android.content.res.ColorStateList.valueOf(ACCENT));
+        LinearLayout.LayoutParams spinnerLp =
+                new LinearLayout.LayoutParams(dp(34), dp(34));
+        spinnerLp.bottomMargin = dp(16);
+        loading.addView(spinner, spinnerLp);
+
+        final TextView loadingText = tv("Открываю задание…", 14, MUTED, false);
+        loadingText.setGravity(Gravity.CENTER);
+        loading.addView(loadingText);
+
+        final FrameLayout stage = new FrameLayout(this);
+        stage.addView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        stage.addView(loading, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(stage, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        reloadBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                v.animate().rotationBy(360f).setDuration(500).start();
+                web.reload();
+            }
+        });
+
+        themeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                cdzDark = !cdzDark;
+                prefs.edit().putString("cdz_theme", cdzDark ? "dark" : "light")
+                        .apply();
+                themeBtn.setColorFilter(cdzDark ? ACCENT : MUTED);
+                themeBtn.setContentDescription(
+                        cdzDark ? "Светлая тема" : "Тёмная тема");
+                web.setBackgroundColor(cdzDark ? CDZ_BG : BG);
+                loading.setBackgroundColor(cdzDark ? CDZ_BG : BG);
+                web.evaluateJavascript("window.__schPaper&&window.__schPaper.set("
+                        + cdzDark + ")", null);
+            }
+        });
+        // Долгое нажатие на луну — отчёт о том, что осталось светлым.
+        themeBtn.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                themeReport(web);
+                return true;
+            }
+        });
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -5855,10 +8340,48 @@ public final class MainActivity extends Activity {
         });
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageStarted(WebView view, String u, android.graphics.Bitmap icon) {
+                super.onPageStarted(view, u, icon);
+                // Прячем страницу до покраски: иначе видно, как светлая
+                // версия переключается в тёмную, и мелькает загрузчик сайта.
+                view.setAlpha(0f);
+                spinner.setVisibility(View.VISIBLE);
+                loadingText.setVisibility(View.VISIBLE);
+                loadingText.setText("Открываю задание…");
+                loading.animate().cancel();
+                loading.setAlpha(1f);
+                loading.setVisibility(View.VISIBLE);
+            }
+
+            @Override
             public void onPageFinished(WebView view, String u) {
                 super.onPageFinished(view, u);
                 String js = cdzTheme();
-                if (!js.isEmpty()) view.evaluateJavascript(js, null);
+                if (!js.isEmpty()) {
+                    view.evaluateJavascript(
+                            "window.__schPalette=" + paletteJson() + ";"
+                            + "window.__schDark=" + cdzDark + ";" + js, null);
+                }
+                view.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        view.animate().alpha(1f).setDuration(200).start();
+                        loading.animate().alpha(0f).setDuration(160)
+                                .withEndAction(new Runnable() {
+                                    @Override public void run() {
+                                        loading.setVisibility(View.GONE);
+                                    }
+                                }).start();
+                    }
+                }, 180);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, int code, String desc,
+                    String failingUrl) {
+                super.onReceivedError(view, code, desc, failingUrl);
+                spinner.setVisibility(View.GONE);
+                loadingText.setText("Не удалось открыть задание");
+                view.setAlpha(1f);
             }
 
             @Override
@@ -5890,16 +8413,16 @@ public final class MainActivity extends Activity {
         });
 
         web.loadUrl(url);
-        root.addView(web, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         d.setContentView(root);
         Window w = d.getWindow();
         if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(BG));
+            w.setBackgroundDrawable(new ColorDrawable(cdzDark ? CDZ_BG : BG));
             w.setDimAmount(0.6f);
+            // Во весь экран: при высоте 97 % сверху оставалась полоска
+            // предыдущего экрана, из-за которой окно выглядело кривым.
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
-                    (int) (getResources().getDisplayMetrics().heightPixels * 0.97f));
+                    ViewGroup.LayoutParams.MATCH_PARENT);
             w.setGravity(Gravity.BOTTOM);
         }
         d.setOnDismissListener(new DialogInterface.OnDismissListener() {
@@ -5996,26 +8519,34 @@ public final class MainActivity extends Activity {
             box.addView(w);
         }
 
-        LinearLayout tags = new LinearLayout(this);
-        tags.setOrientation(LinearLayout.HORIZONTAL);
-        tags.setPadding(0, dp(10), 0, dp(2));
+        java.util.List<View> tagItems = new java.util.ArrayList<>();
         if (Api.b(h, "done")) {
-            tags.addView(tag("выполнено", GREEN, soft(GREEN)));
+            tagItems.add(tag("выполнено", GREEN, soft(GREEN)));
         } else {
-            tags.addView(tag("не выполнено", AMBER, 0x1F9A6A22));
+            tagItems.add(tag("не выполнено", AMBER, 0x1F9A6A22));
         }
         final JSONObject cdz = firstDigital(h);
-        if (cdz != null) tags.addView(tag("ЦДЗ", ACCENT, ACCENT_SOFT));
+        if (cdz != null) tagItems.add(tag("ЦДЗ", ACCENT, ACCENT_SOFT));
         if (Api.b(h, "has_teacher_answer")) {
-            tags.addView(tag("ответ учителя", GREEN, soft(GREEN)));
+            tagItems.add(tag("ответ учителя", GREEN, soft(GREEN)));
         }
         JSONArray fa = h.optJSONArray("files");
         int files = uniqueFileCount(h, fa);
         if (files > 0) {
-            tags.addView(tag(files + " " + plural(files, "файл",
+            tagItems.add(tag(files + " " + plural(files, "файл",
                     "файла", "файлов"), MUTED, SURFACE2));
         }
-        box.addView(tags);
+        if (tight()) {
+            LinearLayout flow = chipFlow(tagItems);
+            flow.setPadding(0, dp(10), 0, dp(2));
+            box.addView(flow);
+        } else {
+            LinearLayout tags = new LinearLayout(this);
+            tags.setOrientation(LinearLayout.HORIZONTAL);
+            tags.setPadding(0, dp(10), 0, dp(2));
+            for (int i = 0; i < tagItems.size(); i++) tags.addView(tagItems.get(i));
+            box.addView(tags);
+        }
 
         String text = Api.s(h, "text").trim();
         if (!text.isEmpty()) {
@@ -6023,7 +8554,7 @@ public final class MainActivity extends Activity {
             TextView task = tvSerif(text, 16, TEXT, false);
             task.setLineSpacing(dp(4), 1f);
             task.setPadding(dp(14), dp(12), dp(14), dp(12));
-            task.setBackground(roundBg(SURFACE, 3, STROKE));
+            task.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
             box.addView(task);
         }
 
@@ -6056,8 +8587,8 @@ public final class MainActivity extends Activity {
                 } else {
                     LinearLayout row = new LinearLayout(this);
                     row.setOrientation(LinearLayout.VERTICAL);
-                    row.setPadding(dp(14), dp(11), dp(14), dp(11));
-                    row.setBackground(roundBg(SURFACE, 3, STROKE));
+                    row.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+                    row.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
                     row.addView(tv(title, 13, TEXT, false));
                     if (!action.isEmpty()) {
                         TextView a = tv(action, 11, MUTED, false);
@@ -6095,7 +8626,7 @@ public final class MainActivity extends Activity {
                 final String furl = Api.s(f, "url");
                 TextView ft = tv(title, 13, furl.isEmpty() ? TEXT : ACCENT, false);
                 ft.setPadding(dp(14), dp(11), dp(14), dp(11));
-                ft.setBackground(roundBg(SURFACE, 3, STROKE));
+                ft.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
                 if (!furl.isEmpty()) {
                     ft.setClickable(true);
                     ft.setOnClickListener(new View.OnClickListener() {
@@ -6129,6 +8660,35 @@ public final class MainActivity extends Activity {
             box.addView(ans);
         }
 
+        final String shareText = homeworkShareText(h);
+        if (!shareText.isEmpty()) {
+            TextView copy = secondaryButton("Копировать", new Runnable() {
+                @Override public void run() {
+                    ClipboardManager cm = (ClipboardManager)
+                            getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText(
+                                "Домашнее задание", shareText));
+                        toast("Задание скопировано");
+                    }
+                }
+            });
+            TextView share = secondaryButton("Поделиться", new Runnable() {
+                @Override public void run() {
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_TEXT, shareText);
+                    startActivity(Intent.createChooser(i, "Поделиться заданием"));
+                }
+            });
+            View actions = buttonPair(copy, share);
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            alp.topMargin = dp(14);
+            box.addView(actions, alp);
+        }
+
         LinearLayout dump = new LinearLayout(this);
         dump.setOrientation(LinearLayout.VERTICAL);
         String json;
@@ -6156,6 +8716,45 @@ public final class MainActivity extends Activity {
         d.show();
     }
 
+    /** ДЗ простым текстом — чтобы отправить родителю или в заметки. */
+    private String homeworkShareText(JSONObject h) {
+        StringBuilder sb = new StringBuilder();
+        String subject = Api.s(h, "subject");
+        if (!subject.isEmpty()) sb.append(subject);
+        String date = Api.s(h, "date");
+        if (!date.isEmpty()) {
+            String label = hwDateLabel(date);
+            if (sb.length() > 0) sb.append(" · ");
+            sb.append(label);
+        }
+        String lt = Api.s(h, "lesson_time");
+        String ls = Api.s(h, "lesson_start");
+        if (!lt.isEmpty()) {
+            if (sb.length() > 0) sb.append(" · ");
+            sb.append("урок ");
+            if (!ls.isEmpty()) sb.append(ls).append("–");
+            else sb.append("до ");
+            sb.append(lt);
+        }
+        String text = Api.s(h, "text").trim();
+        if (!text.isEmpty()) {
+            if (sb.length() > 0) sb.append("\n\n");
+            sb.append(text);
+        }
+        JSONArray mats = h.optJSONArray("materials_list");
+        if (mats != null && mats.length() > 0) {
+            sb.append("\n\nМатериалы:");
+            for (int i = 0; i < mats.length(); i++) {
+                JSONObject m = mats.optJSONObject(i);
+                if (m == null) continue;
+                String title = Api.s(m, "title");
+                if (title.isEmpty()) continue;
+                sb.append("\n• ").append(title);
+            }
+        }
+        return sb.toString().trim();
+    }
+
     private TextView detailLabel(String s) {
         TextView t = tv(s.toUpperCase(Locale.ROOT), 10, MUTED, true);
         t.setLetterSpacing(0.08f);
@@ -6171,18 +8770,112 @@ public final class MainActivity extends Activity {
 
     // ------------------------------------------------------------- меню/диалоги
 
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
     private void about() {
         File dir = getExternalFilesDir(null);
         new AlertDialog.Builder(this)
                 .setTitle("OpenSchool")
-                .setMessage("OpenSchool. Дневник МЭШ. Версия 1.6\n\n"
+                .setMessage("OpenSchool. Дневник МЭШ. Версия " + versionName() + "\n\n"
                         + "Данные берутся с school.mos.ru по вашей сессии. "
                         + "Cookies хранятся только внутри приложения.\n\n"
                         + "Вход: «Ещё → Войти в МЭШ» или кнопка на экране входа.\n"
                         + "Импорт: ~/.cache/sch/cookies.json с ПК.\n"
                         + "Папка для файла:\n"
                         + (dir == null ? "Android/data/ru.sch.diary/files"
-                                       : dir.getAbsolutePath()) + "/cookies.json")
+                                       : dir.getAbsolutePath()) + "/cookies.json\n\n"
+                        + "2.4: размер текста в настройках, копирование и отправка "
+                        + "домашнего задания, плашка «нет связи» с временем данных.\n\n"
+                        + "2.5: тёмная тема ЦДЗ переведена на токены дизайн-системы "
+                        + "(карточки, рамки ответов, экран результата). Долгое нажатие "
+                        + "на луну в окне задания — отчёт о том, что осталось светлым.\n\n"
+                        + "2.6: темы оформления — Full black, Nord, Catppuccin и Gruvbox. "
+                        + "Тема применяется и к приложению, и к окну задания.\n\n"
+                        + "2.7: вкладка «Итоги» — средний балл с учётом веса, качество "
+                        + "и успеваемость, распределение оценок, динамика, статистика "
+                        + "по предметам, калькулятор «что нужно до 3/4/5» и чек-лист "
+                        + "домашнего задания.\n\n"
+                        + "2.8: фильтры домашнего задания — в одной строке, тремя "
+                        + "выпадающими списками.\n\n"
+                        + "2.9: приложение стало вдвое легче — 367 КБ вместо "
+                        + "839 КБ. Шрифты ужаты до нужных символов, dex "
+                        + "прошёл через R8, картинки и архивы сжаты плотнее. "
+                        + "Вид и все шрифты те же.\n\n"
+                        + "2.10: Full black стал настоящим чёрным: поверхности "
+                        + "почти сливаются с фоном, карточки видны по тонкой "
+                        + "белой рамке, кнопки — чёрные с белым контуром. "
+                        + "Цветными остались только оценки.\n\n"
+                        + "2.11: в результатах прохождений ЦДЗ текст ответа "
+                        + "больше не чёрный на тёмном фоне: поле ввода следует "
+                        + "за темой, а красные неверные ответы остаются "
+                        + "красными.\n\n"
+                        + "2.12: если данные уже есть в кэше, они показываются "
+                        + "сразу, без пустых заглушек, а сеть догружает их "
+                        + "молча. Это работает на всех вкладках, включая "
+                        + "неделю, профиль и итоговые оценки.\n\n"
+                        + "2.13: акцентный цвет можно выбрать отдельно от темы — "
+                        + "белый, голубой, зелёный, янтарный и другие, либо "
+                        + "свой по RGB. Он красит кнопки, выбранные вкладки и "
+                        + "плашки, а в Full black кнопки снова становятся "
+                        + "заливными.\n\n"
+                        + "2.14: итоговая оценка округляется по школьным "
+                        + "порогам: 5 — с 4,56, 4 — с 3,56, 3 — с 2,56. "
+                        + "Калькулятор и количество нужных пятёрок считаются "
+                        + "по этим же границам.\n\n"
+                        + "2.15: периоды на «Итогах» называются по-школьному: "
+                        + "неделя, месяц, триместр и год. Неделя — с "
+                        + "понедельника, месяц — с 1-го числа, триместр — "
+                        + "с его начала, год — с 1 сентября.\n\n"
+                        + "2.16: те же периоды теперь и на «Оценках», и в "
+                        + "домашнем задании: неделя, месяц, триместр, а у "
+                        + "оценок ещё и год. Подписи в шапке и счётчики "
+                        + "тоже называют период, а не число дней.\n\n"
+                        + "2.17: прикрепление фото работы стало надёжнее. "
+                        + "Окно отправки считается по UTC-времени урока, как в "
+                        + "МЭШ, а загрузка в хранилище идёт с теми же "
+                        + "заголовками, что у мобильного приложения. Если окно "
+                        + "закрыто, карточка объясняет, когда можно отправить "
+                        + "работу. При ошибке видно, на каком шаге она "
+                        + "случилась, и неудачные фото остаются для повтора.\n\n"
+                        + "2.18: типографика стала однородной. Весь интерфейс "
+                        + "набран Golos — и обычный, и жирный; PT Serif "
+                        + "остался только у крупных заголовков, Caveat — "
+                        + "только у цифр оценок. Моноширинный шрифт убран из "
+                        + "времени уроков и отчёта, остался лишь в служебном "
+                        + "JSON. Карточки получили общую сетку: поля экрана "
+                        + "16 dp, внутри карточек 14×12 dp, одинаковый радиус. "
+                        + "Нижняя навигация стала выше и крупнее.\n\n"
+                        + "2.19: новые шрифты. Интерфейс набран Onest — "
+                        + "геометрическим гротеском с плотными буквами и "
+                        + "чистыми формами. Заголовки — Source Serif 4, "
+                        + "контрастный сериф с высокими выносными. Оба "
+                        + "шрифта с полной кириллицей и открытой лицензией "
+                        + "OFL; Caveat остался только у цифр оценок.\n\n"
+                        + "2.20: сериф теперь везде. Onest убран, весь "
+                        + "интерфейс — Source Serif 4: заголовки, подписи, "
+                        + "кнопки, время уроков. Шрифт переехал в res/font, "
+                        + "поэтому тема задаёт его и системным диалогам, "
+                        + "спискам, полям ввода и календарю: Roboto больше "
+                        + "нигде не появляется, даже в тостах. Символы, "
+                        + "которых в серифе нет (▸ ▾), заменены на + − и ›.\n\n"
+                        + "2.21: у отправки работы появился журнал. Прогресс "
+                        + "теперь пишет текущий шаг («создаю работу», «прошу "
+                        + "ссылку в хранилище», «заливаю 214 КБ»), а после "
+                        + "попытки в карточке остаётся журнал с ответами МЭШ "
+                        + "и кнопкой «Скопировать журнал». Молчаливые выходы "
+                        + "(«идёт отправка», «фото не выбрано») теперь "
+                        + "объясняются тостом.\n\n"
+                        + "2.22: оценки больше не обрываются на середине "
+                        + "триместра или года. МЭШ отдавал широкий период "
+                        + "не полностью, поэтому такой запрос теперь режется "
+                        + "на окна по 30 дней и склеивается без дублей. "
+                        + "«Месяц» по-прежнему грузится одним запросом.")
                 .setPositiveButton("Понятно", null)
                 .show();
     }
@@ -6192,8 +8885,10 @@ public final class MainActivity extends Activity {
         for (String key : prefs.getAll().keySet()) {
             if (key.startsWith("day:") || key.startsWith("day2:") || key.startsWith("day3:")
                     || key.startsWith("marks:") || key.startsWith("marks2:")
-                    || key.startsWith("hw3:") || key.startsWith("rating:")
-                    || key.startsWith("rankclass:")) {
+                    || key.startsWith("hw3:") || key.startsWith("week3:")
+                    || key.startsWith("final2:") || key.startsWith("rating:")
+                    || key.startsWith("rankclass:") || key.equals("profile")
+                    || key.endsWith("#at")) {
                 ed.remove(key);
             }
         }
@@ -6202,7 +8897,14 @@ public final class MainActivity extends Activity {
         marksData = null;
         marksFrom = null;
         marksTo = null;
-        toast("Кэш дней очищен");
+        weekData = null;
+        weekLoaded = null;
+        finalData = null;
+        ratingData = null;
+        hwData = null;
+        hwFrom = null;
+        hwTo = null;
+        toast("Кэш очищен");
         renderTab();
     }
 
@@ -6225,8 +8927,9 @@ public final class MainActivity extends Activity {
         cm.removeAllCookies(null);
         cm.flush();
         prefs.edit().clear().apply();
-        marksDays = 14;
-        hwDays = 14;
+        marksPeriod = PERIOD_MONTH;
+        hwPeriod = PERIOD_MONTH;
+        statsPeriod = PERIOD_MONTH;
         currentDate = today();
         dayData = null;
         dayError = null;
@@ -6543,7 +9246,58 @@ public final class MainActivity extends Activity {
     }
 
     private void cachePut(String key, String raw) {
-        prefs.edit().putString(key, raw).apply();
+        prefs.edit().putString(key, raw)
+                .putLong(key + "#at", System.currentTimeMillis()).apply();
+    }
+
+    /** Когда эти данные реально пришли с сервера. */
+    private String cacheAtLabel(String key) {
+        long at = prefs.getLong(key + "#at", 0L);
+        if (at <= 0) return "";
+        Date d = new Date(at);
+        String day = isoFormat().format(d);
+        String hm = new SimpleDateFormat("HH:mm", Locale.US).format(d);
+        if (day.equals(today())) return hm;
+        return new SimpleDateFormat("dd.MM", Locale.US).format(d) + ", " + hm;
+    }
+
+    /**
+     * Когда связи нет, приложение показывает кэш. Без этой плашки было
+     * непонятно, что данные старые.
+     */
+    private View staleBanner(String key, final Runnable retry) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(14), dp(8), dp(8), dp(8));
+        card.setBackground(roundBg(SURFACE2, RADIUS_CARD, STROKE));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(8);
+        card.setLayoutParams(lp);
+
+        String at = cacheAtLabel(key);
+        TextView t = tv(at.isEmpty()
+                ? "Нет связи — показаны сохранённые данные"
+                : "Нет связи — данные от " + at,
+                11, MUTED, false);
+        t.setMaxLines(2);
+        card.addView(t, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView b = tv("Обновить", 12, ACCENT, true);
+        b.setSingleLine(true);
+        b.setPadding(dp(10), dp(6), dp(10), dp(6));
+        b.setBackground(roundBg(ACCENT_SOFT, 14, 0));
+        b.setClickable(true);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (retry != null) retry.run();
+            }
+        });
+        card.addView(b);
+        return card;
     }
 
     // ------------------------------------------------------------- даты
@@ -6732,7 +9486,20 @@ public final class MainActivity extends Activity {
     }
 
     private void toast(String s) {
-        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+        // Системный Toast рисуется системным шрифтом, поэтому собираем
+        // свой: та же гарнитура, тот же радиус и те же цвета, что у
+        // остального интерфейса.
+        try {
+            TextView t = tv(s, 13, TEXT, false);
+            t.setPadding(dp(PAD_CARD_H), dp(10), dp(PAD_CARD_H), dp(10));
+            t.setBackground(roundBg(SURFACE, RADIUS_CARD, STROKE));
+            Toast toast = new Toast(this);
+            toast.setView(t);
+            toast.setDuration(Toast.LENGTH_SHORT);
+            toast.show();
+        } catch (Exception e) {
+            Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+        }
     }
 
     // ------------------------------------------------------------- виджеты
@@ -6746,7 +9513,10 @@ public final class MainActivity extends Activity {
         t.setText(s == null ? "" : s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
-        t.setTypeface(bold ? fontSerifBold : fontMedium);
+        // Обычный интерфейс — всегда Golos: и обычный, и жирный. PT Serif
+        // остаётся только у заголовков через tvSerif(), иначе мелкие
+        // подписи набирались серифом и выглядели как случайный курсив.
+        t.setTypeface(bold ? fontBold : fontMedium);
         t.setLineSpacing(dp(2), 1f);
         return t;
     }
@@ -6759,8 +9529,24 @@ public final class MainActivity extends Activity {
 
     private TextView tvHand(String s, float sp, int color) {
         TextView t = tv(s, sp, color, false);
-        t.setTypeface(fontHand);
+        // В компактном Caveat остались только цифры и знаки. Буквенные
+        // отметки («осв.», «н») рисуем тем же Golos Bold — без третьего
+        // шрифта рядом с рукописной цифрой.
+        t.setTypeface(handOnly(s) ? fontHand : fontBold);
         return t;
+    }
+
+    private static boolean handOnly(String s) {
+        if (s == null || s.isEmpty()) return true;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if ((c >= '0' && c <= '9')
+                    || " .,+-−—–/%×?:!()№".indexOf(c) >= 0) {
+                continue;
+            }
+            return false;
+        }
+        return true;
     }
 
     private TextView tvSans(String s, float sp, int color, boolean bold) {
@@ -6779,11 +9565,142 @@ public final class MainActivity extends Activity {
         return iv;
     }
 
+    // Экран узкий или шрифт увеличен — горизонтальные пары кнопок
+    // в таких условиях превращаются в кашу из переносов.
+    private boolean tight() {
+        Configuration c = getResources().getConfiguration();
+        return c.fontScale >= 1.3f || (c.screenWidthDp > 0 && c.screenWidthDp < 340);
+    }
+
+    private float textWidth(View v) {
+        if (!(v instanceof TextView)) return 0f;
+        TextView t = (TextView) v;
+        CharSequence cs = t.getText();
+        if (cs == null) return 0f;
+        return t.getPaint().measureText(cs.toString())
+                + t.getPaddingLeft() + t.getPaddingRight();
+    }
+
+    // Помещаются ли две кнопки в одну строку с учётом реальной ширины
+    // текста и поля экрана, а не «на глаз».
+    private boolean fitsSideBySide(View a, View b) {
+        if (tight()) return false;
+        int avail = getResources().getDisplayMetrics().widthPixels
+                - dp(40) - dp(8);                 // поля диалога + зазор
+        return textWidth(a) + textWidth(b) + dp(28) <= avail;
+    }
+
+    private View buttonPair(View a, View b) {
+        LinearLayout row = new LinearLayout(this);
+        boolean stack = !fitsSideBySide(a, b);
+        row.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        if (stack) {
+            row.addView(a, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = dp(8);
+            row.addView(b, lp);
+        } else {
+            row.addView(a, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lp.leftMargin = dp(8);
+            row.addView(b, lp);
+        }
+        return row;
+    }
+
+    // Ширина колонки под текст: фиксированные dp обрезают «08:30», когда
+    // шрифт в системе увеличен.
+    private int textColWidth(TextView... views) {
+        float max = 0f;
+        for (TextView v : views) max = Math.max(max, textWidth(v));
+        return Math.max(dp(42), (int) Math.ceil(max) + dp(8));
+    }
+
+    // Раскладка чипов «сколько влезет в строку»: ряд из пяти оценок на
+    // крупном шрифте иначе вылезал за экран и обрезался справа.
+    private LinearLayout chipFlow(final java.util.List<View> items) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        if (items.isEmpty()) return col;
+        int avail = getResources().getDisplayMetrics().widthPixels - dp(40);
+        LinearLayout row = null;
+        int used = 0;
+        for (int i = 0; i < items.size(); i++) {
+            View v = items.get(i);
+            v.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int extra = 0;
+            ViewGroup.LayoutParams lp = v.getLayoutParams();
+            if (lp instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams mp = (ViewGroup.MarginLayoutParams) lp;
+                extra = mp.leftMargin + mp.rightMargin;
+            }
+            int w = v.getMeasuredWidth() + extra;
+            if (row == null || (used > 0 && used + w > avail)) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (col.getChildCount() > 0) rlp.topMargin = dp(4);
+                col.addView(row, rlp);
+                used = 0;
+            }
+            row.addView(v);
+            used += w;
+        }
+        return col;
+    }
+
+    // Собирает оценки урока в чипы; на узком экране они уходят под тему,
+    // а не выжимают её в ноль.
+    private java.util.List<View> markChips(JSONArray marks) {
+        java.util.List<View> out = new java.util.ArrayList<>();
+        if (marks == null) return out;
+        for (int i = 0; i < marks.length(); i++) {
+            String v = Api.str(marks.opt(i));
+            if (!v.isEmpty()) out.add(markChip(v));
+        }
+        return out;
+    }
+
+    // Полоса чипов: на узком экране она прокручивается, а не обрезается.
+    private LinearLayout chipStrip(LinearLayout page) {
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setClipToPadding(false);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(dp(14), dp(4), dp(14), dp(8));
+        hs.addView(row, new HorizontalScrollView.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        page.addView(hs, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        return row;
+    }
+
+    private TextView tappableChip(TextView t) {
+        t.setSingleLine(true);
+        t.setMaxLines(1);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setMinHeight(dp(40));
+        t.setGravity(Gravity.CENTER);
+        return t;
+    }
+
     private LinearLayout card(int color) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(14), dp(12), dp(14), dp(12));
-        c.setBackground(roundBg(color, 2, STROKE));
+        c.setPadding(dp(PAD_CARD_H), dp(PAD_CARD_V), dp(PAD_CARD_H), dp(PAD_CARD_V));
+        c.setBackground(roundBg(color, RADIUS_CARD, STROKE));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(8);
@@ -6814,8 +9731,44 @@ public final class MainActivity extends Activity {
         return (color & 0x00FFFFFF) | 0x22000000;
     }
 
+    /** Текст на акцентной плашке: в Full black она чёрная внутри. */
+    private int accentInk() {
+        return outlineAccent ? TEXT : ON_ACCENT;
+    }
+
+    /** Акцентная плашка: заливка в обычных темах, белый контур в Full black. */
+    private Drawable accentPlate(int radiusDp) {
+        return outlineAccent ? roundBg(BG, radiusDp, ACCENT)
+                : roundBg(ACCENT, radiusDp, 0);
+    }
+
+    /** То же для кнопки с ripple. */
+    private Drawable accentRipple(int radiusDp) {
+        return outlineAccent ? rippleBg(BG, radiusDp, ACCENT)
+                : rippleBg(ACCENT, radiusDp);
+    }
+
+    /**
+     * Фон «сегмента» (чипа). В Full black выбранный — единственный с белой
+     * рамкой, остальные без неё: иначе выделение не читалось бы, ведь текст
+     * везде белый.
+     */
+    private Drawable chipBg(boolean selected, int fill) {
+        if (outlineAccent) {
+            return selected ? accentPlate(3) : roundBg(fill, 3, 0);
+        }
+        return selected ? roundBg(ACCENT, 3, 0) : roundBg(fill, 3, STROKE);
+    }
+
+    private int chipInk(boolean selected) {
+        if (outlineAccent) return selected ? TEXT : MUTED;
+        return selected ? ON_ACCENT : TEXT;
+    }
+
     private TextView tag(String text, int color, int bg) {
         TextView t = tv(text, 10, color, true);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(dp(7), dp(3), dp(7), dp(3));
         t.setBackground(roundBg(bg, 3, 0));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -6830,11 +9783,14 @@ public final class MainActivity extends Activity {
 
         TextView t = tvHand(value, 22, fg);
         t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
         t.setMinWidth(dp(30));
-        t.setPadding(dp(5), 0, dp(5), dp(1));
+        t.setMinHeight(dp(32));
+        t.setPadding(dp(5), dp(3), dp(5), dp(3));
         t.setBackground(roundBg(0x00000000, 2, STROKE));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.leftMargin = dp(4);
         t.setLayoutParams(lp);
         return t;
@@ -6845,7 +9801,7 @@ public final class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(6), dp(3), dp(8), dp(3));
-        row.setBackground(roundBg(SURFACE2, 3, STROKE));
+        row.setBackground(roundBg(SURFACE2, RADIUS_CARD, STROKE));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.rightMargin = dp(6);
@@ -6860,10 +9816,13 @@ public final class MainActivity extends Activity {
     }
 
     private TextView primaryButton(String label, final Runnable action) {
-        TextView t = tv(label, 14, ON_ACCENT, true);
+        TextView t = tv(label, 14, accentInk(), true);
         t.setGravity(Gravity.CENTER);
+        t.setMinHeight(dp(44));
+        t.setMaxLines(2);
+        t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(dp(16), dp(12), dp(16), dp(12));
-        t.setBackground(roundBg(ACCENT, 3, 0));
+        t.setBackground(accentPlate(3));
         t.setClickable(true);
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { action.run(); }
@@ -6874,6 +9833,9 @@ public final class MainActivity extends Activity {
     private TextView secondaryButton(String label, final Runnable action) {
         TextView t = tv(label, 14, ACCENT, true);
         t.setGravity(Gravity.CENTER);
+        t.setMinHeight(dp(44));
+        t.setMaxLines(2);
+        t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(dp(16), dp(11), dp(16), dp(11));
         t.setBackground(roundBg(0x00000000, 3, ACCENT));
         t.setClickable(true);
@@ -6918,7 +9880,11 @@ public final class MainActivity extends Activity {
     }
 
     private Drawable rippleBg(int color, int radiusDp) {
-        GradientDrawable content = roundBg(color, radiusDp, 0);
+        return rippleBg(color, radiusDp, 0);
+    }
+
+    private Drawable rippleBg(int color, int radiusDp, int strokeColor) {
+        GradientDrawable content = roundBg(color, radiusDp, strokeColor);
         return new RippleDrawable(ColorStateList.valueOf(0x26FFFFFF), content, null);
     }
 }
