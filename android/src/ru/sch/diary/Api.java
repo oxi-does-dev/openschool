@@ -366,7 +366,44 @@ final class Api {
         return out;
     }
 
+    /**
+     * Оценки за диапазон. МЭШ отдаёт широкий период не полностью: за месяц
+     * всё приходит, а за триместр или год ответ обрывается на середине.
+     * Поэтому длинный диапазон режем на окна по 30 дней (месяц — ровно
+     * один запрос, как раньше) и склеиваем без дублей.
+     */
     JSONArray marks(String from, String to) throws ApiException, AuthException {
+        List<String> windows = marksWindows(from, to, 30);
+        if (windows.size() <= 2) {
+            return marksChunk(from, to);
+        }
+
+        Map<String, JSONObject> byKey = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < windows.size(); i += 2) {
+            JSONArray part = marksChunk(windows.get(i), windows.get(i + 1));
+            for (int j = 0; j < part.length(); j++) {
+                JSONObject m = part.optJSONObject(j);
+                if (m == null) continue;
+                String key = markKey(m);
+                if (!byKey.containsKey(key)) byKey.put(key, m);
+            }
+        }
+
+        List<JSONObject> list = new ArrayList<>(byKey.values());
+        Collections.sort(list, new Comparator<JSONObject>() {
+            @Override public int compare(JSONObject a, JSONObject b) {
+                int c = s(a, "date").compareTo(s(b, "date"));
+                if (c != 0) return c;
+                return num(a, "id").compareTo(num(b, "id"));
+            }
+        });
+        JSONArray out = new JSONArray();
+        for (JSONObject m : list) out.put(m);
+        return out;
+    }
+
+    private JSONArray marksChunk(String from, String to)
+            throws ApiException, AuthException {
         Map<String, String> p = new LinkedHashMap<>();
         p.put("student_id", studentId());
         p.put("from", from);
@@ -374,6 +411,42 @@ final class Api {
         JSONObject o = get("/marks", p);
         JSONArray a = o.optJSONArray("payload");
         return a == null ? new JSONArray() : a;
+    }
+
+    /** Пары «начало, конец» окон не длиннее maxDays, без дыр и нахлёстов. */
+    private static List<String> marksWindows(String from, String to, int maxDays) {
+        List<String> out = new ArrayList<>();
+        try {
+            LocalDate start = LocalDate.parse(from);
+            LocalDate end = LocalDate.parse(to);
+            if (start.isAfter(end)) {
+                out.add(from);
+                out.add(to);
+                return out;
+            }
+            LocalDate d = start;
+            while (!d.isAfter(end)) {
+                LocalDate stop = d.plusDays(maxDays - 1L);
+                if (stop.isAfter(end)) stop = end;
+                out.add(d.toString());
+                out.add(stop.toString());
+                d = stop.plusDays(1);
+            }
+        } catch (Exception e) {
+            out.clear();
+            out.add(from);
+            out.add(to);
+        }
+        return out;
+    }
+
+    /** Ключ для склейки окон: id, а если его нет — дата+предмет+оценка. */
+    private static String markKey(JSONObject m) {
+        String id = num(m, "id");
+        if (!id.isEmpty()) return "id:" + id;
+        return "m:" + s(m, "date") + "|" + s(m, "subject_id") + "|"
+                + s(m, "value") + "|" + s(m, "weight") + "|"
+                + num(m, "lesson_id");
     }
 
     /** Посещаемость: пропуски и опоздания за диапазон. */
