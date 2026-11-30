@@ -1731,6 +1731,15 @@ public final class MainActivity extends Activity {
     }
 
     private void renderHomework(LinearLayout content, JSONArray items) {
+        // Сегодняшнее ДЗ остаётся в «Актуальных», пока урок не закончился.
+        // В «Прошедшие» оно попадает только после этого, а не с начала дня.
+        JSONArray due = new JSONArray();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject h = items.optJSONObject(i);
+            if (h != null && hwIsPast(h) == hwPast) due.put(h);
+        }
+        items = due;
+
         if (items.length() == 0) {
             content.addView(emptyCard(
                     hwPast ? "Прошедших заданий нет" : "Домашних заданий нет",
@@ -1774,6 +1783,32 @@ public final class MainActivity extends Activity {
             }
             content.addView(homeworkCard(h));
         }
+    }
+
+    /**
+     * ДЗ считается прошедшим, когда закончился урок на его дату. Пока урок
+     * сегодняшнего дня не прошёл, задание остаётся в «Актуальных». Если
+     * время урока неизвестно, не торопимся переводить его в прошедшие.
+     */
+    private boolean hwIsPast(JSONObject h) {
+        String date = Api.s(h, "date");
+        String t = today();
+        if (date.isEmpty()) return false;
+        if (!date.equals(t)) return date.compareTo(t) < 0;
+
+        String end = Api.s(h, "lesson_time");
+        int endMin = toMinutes(end);
+        if (endMin >= 0 && !"00:00".equals(end)) {
+            return nowMinutes() >= endMin;
+        }
+
+        // В ответе МЭШ время иногда 00:00 — берём начало урока и добавляем
+        // длительность, чтобы не объявить ДЗ прошедшим в полночь.
+        int startMin = toMinutes(Api.s(h, "lesson_start"));
+        if (startMin >= 0 && startMin > 0) {
+            return nowMinutes() >= startMin + 45;
+        }
+        return false;
     }
 
     private boolean hwMatchesFilter(JSONObject h) {
@@ -1938,10 +1973,12 @@ public final class MainActivity extends Activity {
     private void fetchHw(boolean force) {
         final int days = periodDays(hwPeriod);
         // «Неделя назад» — это 7 дней включая сегодня, а не 8.
+        // В «Актуальных» сегодняшнее ДЗ остаётся до конца урока, поэтому
+        // диапазон тоже начинается с сегодня, а не с завтра.
         final String from = hwPast
-                ? shiftDate(today(), -(days - 1)) : shiftDate(today(), 1);
+                ? shiftDate(today(), -(days - 1)) : today();
         final String to = hwPast
-                ? today() : shiftDate(today(), days);
+                ? today() : shiftDate(today(), days - 1);
 
         if (!force && hwData != null && from.equals(hwFrom) && to.equals(hwTo)) {
             return;
