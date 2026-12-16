@@ -1978,14 +1978,13 @@ public final class MainActivity extends Activity {
     }
 
     private void fetchHw(boolean force) {
-        final int days = periodDays(hwPeriod);
-        // «Неделя назад» — это 7 дней включая сегодня, а не 8.
-        // В «Актуальных» сегодняшнее ДЗ остаётся до конца урока, поэтому
-        // диапазон тоже начинается с сегодня, а не с завтра.
-        final String from = hwPast
-                ? shiftDate(today(), -(days - 1)) : today();
-        final String to = hwPast
-                ? today() : shiftDate(today(), days - 1);
+        final String now = today();
+        // Не «последние 7/30/90 дней», а текущая календарная неделя,
+        // месяц и триместр: неделя с понедельника, месяц с 1-го,
+        // триместр с его настоящего начала.
+        final String from = hwPast ? periodStart(hwPeriod, now) : now;
+        final String end = hwPast ? now : periodEnd(hwPeriod, now);
+        final String to = end.compareTo(from) < 0 ? from : end;
 
         if (!force && hwData != null && from.equals(hwFrom) && to.equals(hwTo)) {
             return;
@@ -2212,7 +2211,7 @@ public final class MainActivity extends Activity {
         } catch (Exception e) {
             return shiftDate(iso, -75);
         }
-        return (month >= 8 ? year : year - 1) + "-09-01";
+        return (month >= 9 ? year : year - 1) + "-09-01";
     }
 
     private String cleanSubjectName(String name) {
@@ -5364,23 +5363,49 @@ public final class MainActivity extends Activity {
         return period + " дней";
     }
 
-    /** Длина периода в днях — для списков «назад/вперёд» домашнего задания. */
-    private int periodDays(int period) {
-        if (period == PERIOD_WEEK) return 7;
-        if (period == PERIOD_MONTH) return 30;
-        if (period == PERIOD_TRIMESTER) return 90;
-        if (period == PERIOD_YEAR) return 365;
-        return Math.max(1, period);
+    /**
+     * Календарное начало уже идущего периода: неделя — с понедельника,
+     * месяц — с 1-го числа, триместр и год — с настоящего начала.
+     * Никаких «последних 7/30/90 дней»: начало всегда не позже сегодня.
+     */
+    private String periodStart(int period, String to) {
+        String start;
+        if (period == PERIOD_WEEK) start = mondayOf(to);
+        else if (period == PERIOD_MONTH) start = to.length() >= 7
+                ? to.substring(0, 7) + "-01" : to;
+        else if (period == PERIOD_TRIMESTER) start = trimesterStart(to);
+        else if (period == PERIOD_YEAR) start = academicStart(to);
+        else start = shiftDate(to, -(Math.max(1, period) - 1));
+        return start.compareTo(to) > 0 ? to : start;
     }
 
-    /** Календарное начало периода; конец всегда — сегодня. */
-    private String periodStart(int period, String to) {
-        if (period == PERIOD_WEEK) return mondayOf(to);
-        if (period == PERIOD_MONTH) return to.length() >= 7
-                ? to.substring(0, 7) + "-01" : shiftDate(to, -29);
-        if (period == PERIOD_TRIMESTER) return trimesterStart(to);
-        if (period == PERIOD_YEAR) return academicStart(to);
-        return shiftDate(to, -(period - 1));
+    /** Календарный конец идущего периода — для «актуальных» вперёд. */
+    private String periodEnd(int period, String from) {
+        try {
+            Calendar c = Calendar.getInstance();
+            if (period == PERIOD_WEEK) {
+                c.setTime(isoFormat().parse(mondayOf(from)));
+                c.add(Calendar.DAY_OF_MONTH, 6);
+            } else if (period == PERIOD_MONTH) {
+                c.setTime(isoFormat().parse(
+                        from.length() >= 7 ? from.substring(0, 7) + "-01" : from));
+                c.add(Calendar.MONTH, 1);
+                c.add(Calendar.DAY_OF_MONTH, -1);
+            } else if (period == PERIOD_TRIMESTER) {
+                c.setTime(isoFormat().parse(trimesterStart(from)));
+                c.add(Calendar.MONTH, 3);
+                c.add(Calendar.DAY_OF_MONTH, -1);
+            } else if (period == PERIOD_YEAR) {
+                c.setTime(isoFormat().parse(academicStart(from)));
+                c.add(Calendar.YEAR, 1);
+                c.add(Calendar.DAY_OF_MONTH, -1);
+            } else {
+                return shiftDate(from, Math.max(0, period - 1));
+            }
+            return isoFormat().format(c.getTime());
+        } catch (Exception e) {
+            return from;
+        }
     }
 
     private String statsPeriodLabel() {
@@ -5556,8 +5581,8 @@ public final class MainActivity extends Activity {
 
         final String mFrom = statsMarksFromDate();
         final String mTo = today();
-        final String hFrom = shiftDate(today(), -30);
-        final String hTo = shiftDate(today(), 14);
+        final String hFrom = periodStart(statsPeriod, mTo);
+        final String hTo = mTo;
 
         if (!force) {
             String raw = prefs.getString("statsm2:" + mFrom + ":" + mTo, null);
@@ -6276,16 +6301,21 @@ public final class MainActivity extends Activity {
     // ------------------------------------------------------------- ДЗ в итогах
 
     private void renderHwStats(LinearLayout content, JSONArray items) {
+        String hwFrom = statsHwFrom != null ? statsHwFrom
+                : periodStart(statsPeriod, today());
+        String hwTo = statsHwTo != null ? statsHwTo : today();
+        String rangeText = statsPeriodLabel() + " · " + prettyDay(hwFrom)
+                + " — " + prettyDay(hwTo);
         if (items.length() == 0) {
             content.addView(sectionHeader("ДОМАШНЕЕ ЗАДАНИЕ", 0));
             content.addView(emptyCard("Заданий нет",
-                    "За последние 30 дней и на две недели вперёд ничего нет"));
+                    rangeText + " · ничего нет"));
             return;
         }
 
         content.addView(sectionHeader("ДОМАШНЕЕ ЗАДАНИЕ", 0));
-        TextView range = tv("30 дней назад и 2 недели вперёд · "
-                + "галочки ставятся на этом телефоне", 10, MUTED, false);
+        TextView range = tv(rangeText
+                + " · галочки ставятся на этом телефоне", 10, MUTED, false);
         range.setPadding(dp(4), 0, dp(4), dp(6));
         content.addView(range);
         content.addView(hwProgressCard(items));
@@ -6355,7 +6385,7 @@ public final class MainActivity extends Activity {
         content.addView(sectionHeader("НЕ СДЕЛАНО", undone.size()));
         if (undone.isEmpty()) {
             content.addView(emptyCard("Всё сделано",
-                    "Среди заданий за 30 дней и на две недели вперёд"));
+                    "Среди заданий за " + statsPeriodLabel()));
         } else {
             LinearLayout card = card(SURFACE);
             card.setPadding(dp(8), dp(4), dp(8), dp(4));
