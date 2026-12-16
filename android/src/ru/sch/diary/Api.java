@@ -1,5 +1,7 @@
 package ru.sch.diary;
 
+import android.webkit.CookieManager;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -63,8 +65,8 @@ final class Api {
         }
     }
 
-    private final String token;
-    private final String cookie;
+    private String token;
+    private String cookie;
     private String studentId;
     private String personId;
 
@@ -143,6 +145,39 @@ final class Api {
         return true;
     }
 
+    /** Подхватывает cookies, которые WebView или другой запрос уже обновил. */
+    private void reloadSession() {
+        String t = Cookies.token();
+        if (usable(t)) token = t;
+        String ck = Cookies.header();
+        if (!ck.isEmpty()) cookie = ck;
+    }
+
+    /**
+     * Set-Cookie от МЭШ. Сервер может продлевать aupd_token на каждом
+     * ответе; браузер сохраняет такой cookie сам, а HttpURLConnection —
+     * нет, поэтому сессия в приложении умирала раньше, чем в вебе.
+     */
+    private static void absorbCookies(HttpURLConnection c) {
+        boolean changed = false;
+        try {
+            for (Map.Entry<String, List<String>> e
+                    : c.getHeaderFields().entrySet()) {
+                String key = e.getKey();
+                if (key == null || !"Set-Cookie".equalsIgnoreCase(key)) continue;
+                List<String> values = e.getValue();
+                if (values == null) continue;
+                for (String v : values) {
+                    if (v == null || v.trim().isEmpty()) continue;
+                    CookieManager.getInstance().setCookie(BASE, v);
+                    changed = true;
+                }
+            }
+            if (changed) CookieManager.getInstance().flush();
+        } catch (Throwable ignored) {
+        }
+    }
+
     // ------------------------------------------------------------ HTTP
 
     private JSONObject get(String path, Map<String, String> params)
@@ -184,6 +219,7 @@ final class Api {
         for (int attempt = 1; attempt <= 2; attempt++) {
             HttpURLConnection c = null;
             try {
+                reloadSession();
                 c = (HttpURLConnection) new URL(u.toString()).openConnection();
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(25000);
@@ -203,7 +239,16 @@ final class Api {
                 if (!cookie.isEmpty()) c.setRequestProperty("Cookie", cookie);
 
                 int code = c.getResponseCode();
+                absorbCookies(c);
                 if (code == 401 || code == 403) {
+                    // Ответ мог принести свежий aupd_token. Если он
+                    // изменился — повторяем один раз с ним же.
+                    String fresh = Cookies.token();
+                    if (attempt == 1 && usable(fresh) && !fresh.equals(token)) {
+                        token = fresh;
+                        cookie = Cookies.header();
+                        continue;
+                    }
                     throw new AuthException(
                             "МЭШ отклонил сессию — нужно войти заново.");
                 }
@@ -524,37 +569,49 @@ final class Api {
     /** Полная карточка оценки: учитель, критерии, распределение по классу. */
     /** Скачивание файла с теми же cookies, что и у API. */
     byte[] download(String url) throws ApiException, AuthException {
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(15000);
-            c.setReadTimeout(60000);
-            c.setRequestMethod("GET");
-            c.setRequestProperty("User-Agent", UA);
-            c.setRequestProperty("Accept", "*/*");
-            c.setRequestProperty("Referer", BASE + "/diary");
-            c.setRequestProperty("X-Mes-RoleId", "1");
-            c.setRequestProperty("X-mes-subsystem", "familyweb");
-            c.setRequestProperty("Authorization", "Bearer " + token);
-            if (!cookie.isEmpty()) c.setRequestProperty("Cookie", cookie);
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            HttpURLConnection c = null;
+            try {
+                reloadSession();
+                c = (HttpURLConnection) new URL(url).openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(60000);
+                c.setRequestMethod("GET");
+                c.setRequestProperty("User-Agent", UA);
+                c.setRequestProperty("Accept", "*/*");
+                c.setRequestProperty("Referer", BASE + "/diary");
+                c.setRequestProperty("X-Mes-RoleId", "1");
+                c.setRequestProperty("X-mes-subsystem", "familyweb");
+                c.setRequestProperty("Authorization", "Bearer " + token);
+                if (!cookie.isEmpty()) c.setRequestProperty("Cookie", cookie);
 
-            int code = c.getResponseCode();
-            if (code == 401 || code == 403) {
-                throw new AuthException("МЭШ отклонил сессию — нужно войти заново.");
+                int code = c.getResponseCode();
+                if (url.startsWith(BASE)) absorbCookies(c);
+                if (code == 401 || code == 403) {
+                    String fresh = Cookies.token();
+                    if (attempt == 1 && usable(fresh) && !fresh.equals(token)) {
+                        token = fresh;
+                        cookie = Cookies.header();
+                        continue;
+                    }
+                    throw new AuthException(
+                            "МЭШ отклонил сессию — нужно войти заново.");
+                }
+                if (code != 200) throw new ApiException("HTTP " + code);
+                InputStream in = c.getInputStream();
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                in.close();
+                return bos.toByteArray();
+            } catch (IOException e) {
+                throw new ApiException("не удалось скачать файл: " + e.getMessage());
+            } finally {
+                if (c != null) c.disconnect();
             }
-            if (code != 200) throw new ApiException("HTTP " + code);
-            InputStream in = c.getInputStream();
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            byte[] buf = new byte[16384];
-            int n;
-            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
-            in.close();
-            return bos.toByteArray();
-        } catch (IOException e) {
-            throw new ApiException("не удалось скачать файл: " + e.getMessage());
-        } finally {
-            if (c != null) c.disconnect();
         }
+        throw new ApiException("не удалось скачать файл");
     }
 
     JSONObject mark(String markId) throws ApiException, AuthException {
@@ -829,52 +886,65 @@ final class Api {
 
     private JSONObject sendJson(String method, String url, JSONObject body)
             throws ApiException, AuthException {
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(15000);
-            c.setReadTimeout(60000);
-            c.setRequestMethod(method);
-            c.setDoOutput(true);
-            c.setRequestProperty("User-Agent", UA);
-            c.setRequestProperty("Accept", "application/json, text/plain, */*");
-            c.setRequestProperty("Accept-Language",
-                    "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7");
-            c.setRequestProperty("Referer", BASE + "/diary");
-            c.setRequestProperty("X-Mes-RoleId", roleId());
-            c.setRequestProperty("X-mes-subsystem", "familyweb");
-            c.setRequestProperty("Profile-Id", studentId());
-            c.setRequestProperty("Profile-Type", profileType());
-            c.setRequestProperty("Authorization", "Bearer " + token);
-            if (!cookie.isEmpty()) c.setRequestProperty("Cookie", cookie);
-            c.setRequestProperty("Content-Type", "application/json;charset=UTF-8");
+        byte[] raw = body == null
+                ? new byte[0]
+                : body.toString().getBytes(StandardCharsets.UTF_8);
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            HttpURLConnection c = null;
+            try {
+                reloadSession();
+                c = (HttpURLConnection) new URL(url).openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(60000);
+                c.setRequestMethod(method);
+                c.setDoOutput(true);
+                c.setRequestProperty("User-Agent", UA);
+                c.setRequestProperty("Accept", "application/json, text/plain, */*");
+                c.setRequestProperty("Accept-Language",
+                        "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7");
+                c.setRequestProperty("Referer", BASE + "/diary");
+                c.setRequestProperty("X-Mes-RoleId", roleId());
+                c.setRequestProperty("X-mes-subsystem", "familyweb");
+                c.setRequestProperty("Profile-Id", studentId());
+                c.setRequestProperty("Profile-Type", profileType());
+                c.setRequestProperty("Authorization", "Bearer " + token);
+                if (!cookie.isEmpty()) c.setRequestProperty("Cookie", cookie);
+                c.setRequestProperty("Content-Type", "application/json;charset=UTF-8");
 
-            byte[] raw = body == null
-                    ? new byte[0]
-                    : body.toString().getBytes(StandardCharsets.UTF_8);
-            c.setFixedLengthStreamingMode(raw.length);
-            OutputStream out = c.getOutputStream();
-            out.write(raw);
-            out.close();
+                c.setFixedLengthStreamingMode(raw.length);
+                OutputStream out = c.getOutputStream();
+                out.write(raw);
+                out.close();
 
-            int code = c.getResponseCode();
-            if (code == 401 || code == 403) {
-                throw new AuthException("МЭШ отклонил сессию — нужно войти заново.");
+                int code = c.getResponseCode();
+                absorbCookies(c);
+                if (code == 401 || code == 403) {
+                    String fresh = Cookies.token();
+                    if (attempt == 1 && usable(fresh) && !fresh.equals(token)) {
+                        token = fresh;
+                        cookie = Cookies.header();
+                        continue;
+                    }
+                    throw new AuthException(
+                            "МЭШ отклонил сессию — нужно войти заново.");
+                }
+                String text = readAll(code >= 400
+                        ? c.getErrorStream() : c.getInputStream());
+                if (code < 200 || code >= 300) {
+                    throw new ApiException(code,
+                            "HTTP " + code + ": " + serverMessage(text));
+                }
+                if (text.trim().isEmpty()) return new JSONObject();
+                return new JSONObject(text);
+            } catch (IOException e) {
+                throw new ApiException("сеть недоступна: " + e.getMessage() + NET_HINT);
+            } catch (JSONException e) {
+                throw new ApiException("ответ МЭШ не JSON: " + e.getMessage());
+            } finally {
+                if (c != null) c.disconnect();
             }
-            String text = readAll(code >= 400
-                    ? c.getErrorStream() : c.getInputStream());
-            if (code < 200 || code >= 300) {
-                throw new ApiException(code, "HTTP " + code + ": " + serverMessage(text));
-            }
-            if (text.trim().isEmpty()) return new JSONObject();
-            return new JSONObject(text);
-        } catch (IOException e) {
-            throw new ApiException("сеть недоступна: " + e.getMessage() + NET_HINT);
-        } catch (JSONException e) {
-            throw new ApiException("ответ МЭШ не JSON: " + e.getMessage());
-        } finally {
-            if (c != null) c.disconnect();
         }
+        throw new ApiException("МЭШ не принял запрос");
     }
 
     private static String roleId() {

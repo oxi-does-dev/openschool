@@ -686,6 +686,13 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        // Свежий aupd_token мог прийти в ответе API или обновиться в WebView.
+        Cookies.save(this);
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
         if (dayJob != null) ui.removeCallbacks(dayJob);
         ui.removeCallbacksAndMessages(null);
@@ -4278,6 +4285,16 @@ public final class MainActivity extends Activity {
 
         card.addView(row);
 
+        long exp = ok ? Cookies.tokenExp() : 0;
+        if (ok && exp > 0) {
+            TextView until = tv("сессия до "
+                    + new SimpleDateFormat("dd.MM, HH:mm", Locale.US)
+                            .format(new Date(exp)),
+                    11, exp > System.currentTimeMillis() ? MUTED : RED, false);
+            until.setPadding(0, dp(4), 0, 0);
+            card.addView(until);
+        }
+
         if (!ok) {
             TextView hint = tv("Войдите в школу или импортируйте cookies с компьютера.",
                     11, MUTED, false);
@@ -6466,6 +6483,7 @@ public final class MainActivity extends Activity {
                             profileLoading = false;
                             profileError = null;
                             applyProfile(p);
+                            Cookies.save(MainActivity.this);
                             if (tab == TAB_MORE) renderTab();
                             else updateChrome();
                         }
@@ -8912,7 +8930,15 @@ public final class MainActivity extends Activity {
                         + "триместра или года. МЭШ отдавал широкий период "
                         + "не полностью, поэтому такой запрос теперь режется "
                         + "на окна по 30 дней и склеивается без дублей. "
-                        + "«Месяц» по-прежнему грузится одним запросом.")
+                        + "«Месяц» по-прежнему грузится одним запросом.\n\n"
+                        + "2.23: домашнее задание переходит в «Прошедшие» "
+                        + "только после конца урока, а не в полночь.\n\n"
+                        + "2.24: сессия МЭШ живёт дольше. Приложение "
+                        + "сохраняет cookies в приватную копию и возвращает "
+                        + "их после перезапуска, а новый aupd_token из "
+                        + "ответов МЭШ (Set-Cookie) сразу пускается в дело. "
+                        + "В карточке сессии видно, до какого времени она "
+                        + "действует.")
                 .setPositiveButton("Понятно", null)
                 .show();
     }
@@ -9148,6 +9174,8 @@ public final class MainActivity extends Activity {
     // ------------------------------------------------------------- cookies
 
     private void bootstrapCookies() {
+        // WebView мог потерять сессионные cookies при смерти процесса.
+        Cookies.restore(this);
         if (Api.usable(Cookies.token())) return;
         File dir = getExternalFilesDir(null);
         if (dir == null) return;
