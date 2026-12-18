@@ -7879,14 +7879,94 @@ public final class MainActivity extends Activity {
         i.setDataAndType(uri, mimeOf(f.getName()));
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if (getPackageManager().queryIntentActivities(i, 0).isEmpty()) {
-            toast("Не нашлось приложения для этого файла");
+            showNoViewerDialog(f, uri);
             return;
         }
         try {
             startActivity(Intent.createChooser(i, "Открыть файл"));
         } catch (Exception e) {
-            toast("Не нашлось приложения для этого файла");
+            showNoViewerDialog(f, uri);
         }
+    }
+
+    // Раньше здесь был только тост «не нашлось приложения» — тупик:
+    // файл скачан в кэш, а достать его нечем. Теперь можно отправить
+    // файл себе (Telegram, почта) или сохранить в «Загрузки».
+    private void showNoViewerDialog(final File f, final Uri uri) {
+        String ext = "";
+        int dot = f.getName().lastIndexOf('.');
+        if (dot >= 0) ext = f.getName().substring(dot);
+        new AlertDialog.Builder(this)
+                .setTitle("Нет приложения для " + (ext.isEmpty() ? "файла" : ext))
+                .setMessage(f.getName() + "\n\nФайл скачан, но открыть его на "
+                        + "этом телефоне нечем. Можно отправить его себе или "
+                        + "сохранить в «Загрузки».")
+                .setItems(new String[]{"Поделиться файлом",
+                        "Сохранить в «Загрузки»"},
+                        new DialogInterface.OnClickListener() {
+                            @Override public void onClick(
+                                    DialogInterface dialog, int which) {
+                                if (which == 0) shareFile(f, uri);
+                                else saveToDownloads(f);
+                            }
+                        })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void shareFile(File f, Uri uri) {
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType(mimeOf(f.getName()));
+        i.putExtra(Intent.EXTRA_STREAM, uri);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(Intent.createChooser(i, "Поделиться файлом"));
+        } catch (Exception e) {
+            toast("Не нашлось приложения, чтобы отправить файл");
+        }
+    }
+
+    private void saveToDownloads(final File f) {
+        toast("Сохраняю в «Загрузки»…");
+        if (exec.isShutdown()) return;
+        exec.execute(new Runnable() {
+            @Override public void run() {
+                String error = null;
+                try {
+                    java.io.OutputStream out = null;
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        ContentValues v = new ContentValues();
+                        v.put(MediaStore.Downloads.DISPLAY_NAME, f.getName());
+                        v.put(MediaStore.Downloads.MIME_TYPE, mimeOf(f.getName()));
+                        v.put(MediaStore.Downloads.RELATIVE_PATH,
+                                android.os.Environment.DIRECTORY_DOWNLOADS);
+                        Uri u = getContentResolver().insert(
+                                MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                        if (u == null) throw new IllegalStateException("insert");
+                        out = getContentResolver().openOutputStream(u);
+                    } else {
+                        File dir = android.os.Environment
+                                .getExternalStoragePublicDirectory(
+                                        android.os.Environment.DIRECTORY_DOWNLOADS);
+                        out = new java.io.FileOutputStream(new File(dir, f.getName()));
+                    }
+                    if (out == null) throw new IllegalStateException("open");
+                    InputStream in = new FileInputStream(f);
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    in.close();
+                    out.close();
+                } catch (Exception e) {
+                    error = "Не удалось сохранить файл";
+                }
+                final String msg = error != null ? error
+                        : "Сохранено в «Загрузки»: " + f.getName();
+                ui.post(new Runnable() {
+                    @Override public void run() { toast(msg); }
+                });
+            }
+        });
     }
 
     private void showPdf(final File file) {
