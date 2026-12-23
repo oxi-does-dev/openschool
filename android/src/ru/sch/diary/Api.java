@@ -24,6 +24,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -122,6 +123,19 @@ final class Api {
     static Api fromCookies() throws AuthException {
         Map<String, String> m = Cookies.map();
         String token = m.get("aupd_token");
+        // Токен МЭШ живёт около суток. Если он уже истёк или истекает в
+        // ближайшие полчаса — пробуем продлить сессию по cookies входа,
+        // пока пользователь ничего не делает.
+        if (!usable(token)
+                || (Cookies.expiringSoon(30 * 60 * 1000L)
+                    && !Cookies.refreshedRecently(5 * 60 * 1000L))) {
+            try {
+                Cookies.refreshToken(false);
+            } catch (Throwable ignored) {
+            }
+            m = Cookies.map();
+            token = m.get("aupd_token");
+        }
         if (!usable(token)) {
             throw new AuthException("Нет доступа МЭШ — нужно войти в школу.");
         }
@@ -169,11 +183,18 @@ final class Api {
                 if (values == null) continue;
                 for (String v : values) {
                     if (v == null || v.trim().isEmpty()) continue;
-                    CookieManager.getInstance().setCookie(BASE, v);
+                    // Сохраняем Domain/Path из Set-Cookie и не плодим дубли
+                    // host-only + Domain=.mos.ru.
+                    Cookies.applySetCookie(BASE, v);
                     changed = true;
                 }
             }
-            if (changed) CookieManager.getInstance().flush();
+            if (changed) {
+                CookieManager.getInstance().flush();
+                // Сразу обновляем приватную копию: если процесс убьют до
+                // onPause, свежий aupd_token не потеряется.
+                Cookies.save();
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -216,7 +237,7 @@ final class Api {
             }
         }
         IOException last = null;
-        for (int attempt = 1; attempt <= 2; attempt++) {
+        for (int attempt = 1; attempt <= 3; attempt++) {
             HttpURLConnection c = null;
             try {
                 reloadSession();
@@ -242,12 +263,21 @@ final class Api {
                 absorbCookies(c);
                 if (code == 401 || code == 403) {
                     // Ответ мог принести свежий aupd_token. Если он
-                    // изменился — повторяем один раз с ним же.
+                    // изменился — повторяем. Иначе пробуем продлить сессию
+                    // по долгоживущим cookies входа.
                     String fresh = Cookies.token();
-                    if (attempt == 1 && usable(fresh) && !fresh.equals(token)) {
+                    if (attempt < 3 && usable(fresh) && !fresh.equals(token)) {
                         token = fresh;
                         cookie = Cookies.header();
                         continue;
+                    }
+                    if (attempt < 3) {
+                        String renewed = Cookies.refreshToken(false);
+                        if (usable(renewed) && !renewed.equals(token)) {
+                            token = renewed;
+                            cookie = Cookies.header();
+                            continue;
+                        }
                     }
                     throw new AuthException(
                             "МЭШ отклонил сессию — нужно войти заново.");
@@ -567,37 +597,62 @@ final class Api {
     }
 
     /** Полная карточка оценки: учитель, критерии, распределение по классу. */
+    private static boolean schoolHost(String url) {
+        try {
+            String host = new URL(url).getHost();
+            if (host == null) return false;
+            host = host.toLowerCase(Locale.ROOT);
+            return host.equals("mos.ru") || host.endsWith(".mos.ru");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** Скачивание файла с теми же cookies, что и у API. */
     byte[] download(String url) throws ApiException, AuthException {
-        for (int attempt = 1; attempt <= 2; attempt++) {
+        boolean school = schoolHost(url);
+        for (int attempt = 1; attempt <= 3; attempt++) {
             HttpURLConnection c = null;
             try {
-                reloadSession();
+                if (school) reloadSession();
                 c = (HttpURLConnection) new URL(url).openConnection();
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(60000);
                 c.setRequestMethod("GET");
                 c.setRequestProperty("User-Agent", UA);
                 c.setRequestProperty("Accept", "*/*");
-                c.setRequestProperty("Referer", BASE + "/diary");
-                c.setRequestProperty("X-Mes-RoleId", "1");
-                c.setRequestProperty("X-mes-subsystem", "familyweb");
-                c.setRequestProperty("Authorization", "Bearer " + token);
-                if (!cookie.isEmpty()) c.setRequestProperty("Cookie", cookie);
+                if (school) {
+                    c.setRequestProperty("Referer", BASE + "/diary");
+                    c.setRequestProperty("X-Mes-RoleId", "1");
+                    c.setRequestProperty("X-mes-subsystem", "familyweb");
+                    c.setRequestProperty("Authorization", "Bearer " + token);
+                    if (!cookie.isEmpty()) c.setRequestProperty("Cookie", cookie);
+                }
 
                 int code = c.getResponseCode();
                 if (url.startsWith(BASE)) absorbCookies(c);
                 if (code == 401 || code == 403) {
-                    String fresh = Cookies.token();
-                    if (attempt == 1 && usable(fresh) && !fresh.equals(token)) {
-                        token = fresh;
-                        cookie = Cookies.header();
-                        continue;
+                    if (school) {
+                        String fresh = Cookies.token();
+                        if (attempt < 3 && usable(fresh) && !fresh.equals(token)) {
+                            token = fresh;
+                            cookie = Cookies.header();
+                            continue;
+                        }
+                        if (attempt < 3) {
+                            String renewed = Cookies.refreshToken(false);
+                            if (usable(renewed) && !renewed.equals(token)) {
+                                token = renewed;
+                                cookie = Cookies.header();
+                                continue;
+                            }
+                        }
+                        throw new AuthException(
+                                "МЭШ отклонил сессию — нужно войти заново.");
                     }
-                    throw new AuthException(
-                            "МЭШ отклонил сессию — нужно войти заново.");
+                    throw new ApiException(code, "HTTP " + code);
                 }
-                if (code != 200) throw new ApiException("HTTP " + code);
+                if (code != 200) throw new ApiException(code, "HTTP " + code);
                 InputStream in = c.getInputStream();
                 ByteArrayOutputStream bos = new ByteArrayOutputStream();
                 byte[] buf = new byte[16384];
@@ -889,7 +944,7 @@ final class Api {
         byte[] raw = body == null
                 ? new byte[0]
                 : body.toString().getBytes(StandardCharsets.UTF_8);
-        for (int attempt = 1; attempt <= 2; attempt++) {
+        for (int attempt = 1; attempt <= 3; attempt++) {
             HttpURLConnection c = null;
             try {
                 reloadSession();
@@ -920,10 +975,18 @@ final class Api {
                 absorbCookies(c);
                 if (code == 401 || code == 403) {
                     String fresh = Cookies.token();
-                    if (attempt == 1 && usable(fresh) && !fresh.equals(token)) {
+                    if (attempt < 3 && usable(fresh) && !fresh.equals(token)) {
                         token = fresh;
                         cookie = Cookies.header();
                         continue;
+                    }
+                    if (attempt < 3) {
+                        String renewed = Cookies.refreshToken(false);
+                        if (usable(renewed) && !renewed.equals(token)) {
+                            token = renewed;
+                            cookie = Cookies.header();
+                            continue;
+                        }
                     }
                     throw new AuthException(
                             "МЭШ отклонил сессию — нужно войти заново.");

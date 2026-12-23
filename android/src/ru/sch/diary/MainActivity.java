@@ -2901,6 +2901,17 @@ public final class MainActivity extends Activity {
         box.addView(top);
         box.addView(rule(12, 6));
 
+        // ---- файлы оценки: сразу под шапкой, а не в конце длинной карточки
+        JSONArray files1 = m.optJSONArray("result_files");
+        JSONArray files2 = m.optJSONArray("student_work_result_files");
+        int nTeacher = addFiles(box, "Файлы учителя", files1);
+        int nStudent = addFiles(box, "Работа ученика", files2);
+        if (nTeacher == 0 && nStudent == 0 && Api.b(m, "has_files")) {
+            LinearLayout fb = column();
+            fb.addView(tv("МЭШ сообщил о файлах, но список не пришёл", 12, MUTED, false));
+            box.addView(section("Файлы", "1", true, fb));
+        }
+
         // ---- урок
         JSONObject act = m.optJSONObject("activity");
         String topic = act == null ? "" : Api.s(act, "lesson_topic");
@@ -3081,15 +3092,6 @@ public final class MainActivity extends Activity {
                 }
                 box.addView(section("Цифровая тема", "", true, thb));
             }
-        }
-
-        // ---- файлы
-        JSONArray files1 = m.optJSONArray("result_files");
-        JSONArray files2 = m.optJSONArray("student_work_result_files");
-        LinearLayout fb = column();
-        int nFiles = addFiles(fb, files1) + addFiles(fb, files2);
-        if (nFiles > 0) {
-            box.addView(section("Файлы", String.valueOf(nFiles), true, fb));
         }
 
         // ---- история
@@ -3366,30 +3368,146 @@ public final class MainActivity extends Activity {
         return trend;
     }
 
-    private int addFiles(LinearLayout body, JSONArray files) {
-        if (files == null) return 0;
-        int n = 0;
+    private static String fileTypeExt(String type) {
+        String t = type == null ? "" : type.trim().toLowerCase(Locale.ROOT);
+        if ("image/jpeg".equals(t) || "image/jpg".equals(t)) return "jpg";
+        if (t.startsWith("image/")) t = t.substring("image/".length());
+        if (t.equals("application/pdf")) return "pdf";
+        if (t.equals("text/plain")) return "txt";
+        if (t.equals("application/zip")) return "zip";
+        if (t.equals("application/msword")) return "doc";
+        if (t.equals("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) return "docx";
+        if (t.equals("application/vnd.ms-excel")) return "xls";
+        if (t.equals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) return "xlsx";
+        if (t.equals("application/vnd.ms-powerpoint")) return "ppt";
+        if (t.equals("application/vnd.openxmlformats-officedocument.presentationml.presentation")) return "pptx";
+        int slash = t.lastIndexOf('/');
+        if (slash >= 0) t = t.substring(slash + 1);
+        int dot = t.lastIndexOf('.');
+        if (dot >= 0) t = t.substring(dot + 1);
+        if ("jpeg".equals(t)) t = "jpg";
+        return t;
+    }
+
+    private static boolean isImageType(String type) {
+        String t = fileTypeExt(type);
+        return t.equals("jpg") || t.equals("jpeg") || t.equals("png")
+                || t.equals("webp") || t.equals("gif") || t.equals("bmp")
+                || t.equals("heic") || t.equals("heif") || t.equals("avif");
+    }
+
+    private static boolean isOfficeType(String type) {
+        String t = fileTypeExt(type);
+        return t.equals("pdf") || t.equals("doc") || t.equals("docx")
+                || t.equals("xls") || t.equals("xlsx") || t.equals("ppt")
+                || t.equals("pptx") || t.equals("txt") || t.equals("zip");
+    }
+
+    private int addFiles(LinearLayout box, String title, JSONArray files) {
+        if (files == null || files.length() == 0) return 0;
+        List<JSONObject> list = new ArrayList<>();
         for (int i = 0; i < files.length(); i++) {
             JSONObject f = files.optJSONObject(i);
-            if (f == null) continue;
+            if (f != null) list.add(f);
+        }
+        if (list.isEmpty()) return 0;
+        Collections.sort(list, new Comparator<JSONObject>() {
+            @Override public int compare(JSONObject a, JSONObject b) {
+                return Integer.compare(a.optInt("ordinal", 0), b.optInt("ordinal", 0));
+            }
+        });
+        LinearLayout body = column();
+        int n = 0;
+        for (int i = 0; i < list.size(); i++) {
+            JSONObject f = list.get(i);
             String url = Api.s(f, "file_url");
-            if (url.startsWith("/")) url = Api.BASE + url;
+            if (!url.isEmpty() && !url.startsWith("http")) {
+                url = url.startsWith("/") ? Api.BASE + url : Api.BASE + "/" + url;
+            }
+            String type = Api.s(f, "type");
+            String ext = fileTypeExt(type);
+            if (ext.isEmpty()) {
+                String low = url.toLowerCase(Locale.ROOT);
+                int q = low.indexOf('?');
+                if (q >= 0) low = low.substring(0, q);
+                int dot = low.lastIndexOf('.');
+                if (dot >= 0 && dot > low.lastIndexOf('/')) {
+                    ext = low.substring(dot + 1);
+                    if ("jpeg".equals(ext)) ext = "jpg";
+                }
+            }
             String name = Api.s(f, "file_name");
-            if (name.isEmpty()) name = "файл";
+            if (name.isEmpty()) name = "Файл " + (f.has("ordinal")
+                    ? f.optInt("ordinal", 0) + 1 : i + 1);
+            if (!ext.isEmpty() && !name.toLowerCase(Locale.ROOT).endsWith("." + ext)) {
+                name = name + "." + ext;
+            }
             long size = f.optLong("file_size", 0);
+            if (size <= 0) {
+                String rawSize = Api.s(f, "size").trim();
+                if (!rawSize.isEmpty()) {
+                    try { size = Long.parseLong(rawSize); } catch (Exception ignored) {}
+                }
+            }
             final String furl = url;
-            TextView t = tvSans(name + (size > 0 ? "  ·  " + fileSize(size) : ""),
-                    13, ACCENT, true);
-            t.setPadding(0, dp(8), 0, 0);
+            final String ftype = type.isEmpty() ? ext : type;
+            boolean image = isImageType(type) || isImageType(ext);
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(11), dp(9), dp(9), dp(9));
+            row.setBackground(rippleBg(SURFACE2, 14, STROKE));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) rlp.topMargin = dp(8);
+            row.setLayoutParams(rlp);
+
+            FrameLayout badge = new FrameLayout(this);
+            badge.setBackground(roundBg(ACCENT_SOFT, 11, 0));
+            ImageView ic = icon(image ? R.drawable.ic_photo : R.drawable.ic_attach,
+                    ACCENT, 18);
+            badge.addView(ic, new FrameLayout.LayoutParams(dp(18), dp(18),
+                    Gravity.CENTER));
+            row.addView(badge, new LinearLayout.LayoutParams(dp(40), dp(40)));
+
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            tlp.leftMargin = dp(11);
+            row.addView(texts, tlp);
+
+            TextView t = tvSans(name, 14, furl.isEmpty() ? MUTED : TEXT, true);
+            t.setMaxLines(1);
+            t.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+            texts.addView(t);
+
+            StringBuilder meta = new StringBuilder();
+            if (!ext.isEmpty()) meta.append(ext.toUpperCase(Locale.ROOT));
+            if (size > 0) {
+                if (meta.length() > 0) meta.append("  ·  ");
+                meta.append(fileSize(size));
+            }
+            if (meta.length() == 0) meta.append(image ? "изображение" : "файл");
+            TextView sub = tvSans(meta.toString(), 11, MUTED, false);
+            sub.setPadding(0, dp(2), 0, 0);
+            texts.addView(sub);
+
             if (!furl.isEmpty()) {
-                t.setClickable(true);
-                t.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) { previewFile(furl); }
+                row.addView(icon(R.drawable.ic_chevron, MUTED, 16),
+                        new LinearLayout.LayoutParams(dp(16), dp(16)));
+                row.setClickable(true);
+                row.setFocusable(true);
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { previewFile(furl, ftype); }
                 });
             }
-            body.addView(t);
+            body.addView(row);
             n++;
         }
+        box.addView(section(title, String.valueOf(n), true, body));
         return n;
     }
 
@@ -7824,6 +7942,10 @@ public final class MainActivity extends Activity {
     }
 
     private void downloadAndOpen(final String url) {
+        downloadAndOpen(url, "");
+    }
+
+    private void downloadAndOpen(final String url, final String type) {
         final ProgressDialog pd = new ProgressDialog(this);
         pd.setMessage("Скачиваю файл…");
         pd.setCancelable(false);
@@ -7845,6 +7967,16 @@ public final class MainActivity extends Activity {
                     }
                     if (name.isEmpty()) name = "file.pdf";
                     name = name.replaceAll("[^\\p{L}\\p{N}._-]", "_");
+                    String ext = fileTypeExt(type);
+                    String lowName = name.toLowerCase(Locale.ROOT);
+                    if (!ext.isEmpty() && !lowName.endsWith("." + ext)) {
+                        int dot = lowName.lastIndexOf('.');
+                        if (dot > 0 && lowName.substring(dot + 1).length() <= 5) {
+                            name = name.substring(0, dot) + "." + ext;
+                        } else {
+                            name = name + "." + ext;
+                        }
+                    }
                     final File f = new File(getCacheDir(), name);
                     java.io.FileOutputStream out = new java.io.FileOutputStream(f);
                     out.write(data);
@@ -8106,13 +8238,165 @@ public final class MainActivity extends Activity {
         return "*/*";
     }
 
+    private static boolean urlHasExt(String low, String... exts) {
+        int q = low.indexOf('?');
+        if (q >= 0) low = low.substring(0, q);
+        int h = low.indexOf('#');
+        if (h >= 0) low = low.substring(0, h);
+        for (String e : exts) {
+            if (low.endsWith(e)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isImageUrl(String low) {
+        return urlHasExt(low, ".jpg", ".jpeg", ".png", ".webp", ".gif",
+                ".bmp", ".heic", ".heif", ".avif");
+    }
+
+    /** Ссылка на файл МЭШ (часто без расширения в пути), а не на страницу. */
+    private static boolean isSchoolFileUrl(String url) {
+        if (url == null) return false;
+        String low = url.toLowerCase(Locale.ROOT);
+        String base = Api.BASE.toLowerCase(Locale.ROOT);
+        if (!low.startsWith(base + "/") && !low.startsWith("http://school.mos.ru/")) {
+            return false;
+        }
+        int q = low.indexOf('?');
+        String path = q >= 0 ? low.substring(0, q) : low;
+        return path.contains("/api/ej/") || path.contains("/api/family/")
+                || path.contains("/attachments/")
+                || path.contains("/files/") || path.contains("/file/")
+                || path.contains("/download") || path.contains("/storage/");
+    }
+
+    private static String fileNameFromUrl(String url) {
+        String name = url == null ? "" : url;
+        int q = name.indexOf('?');
+        if (q >= 0) name = name.substring(0, q);
+        int h = name.indexOf('#');
+        if (h >= 0) name = name.substring(0, h);
+        name = name.substring(name.lastIndexOf('/') + 1);
+        try {
+            name = java.net.URLDecoder.decode(name, "UTF-8");
+        } catch (Exception ignored) {
+        }
+        name = name.replaceAll("[^\\p{L}\\p{N}._-]", "_");
+        if (name.isEmpty() || ".".equals(name) || "..".equals(name)) name = "file";
+        return name;
+    }
+
+    private static boolean looksLikeText(byte[] raw) {
+        if (raw == null) return false;
+        int i = 0;
+        while (i < raw.length && i < 32 && (raw[i] == ' ' || raw[i] == '\n'
+                || raw[i] == '\r' || raw[i] == '\t')) i++;
+        if (i >= raw.length) return true;
+        return raw[i] == '<' || raw[i] == '{' || raw[i] == '[';
+    }
+
+    /** Декодирует картинку с учётом EXIF и уменьшает слишком большие снимки. */
+    private static Bitmap decodeImage(byte[] raw) {
+        if (raw == null || raw.length < 8) return null;
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(raw, 0, raw.length, o);
+            if (o.outWidth <= 0 || o.outHeight <= 0) return null;
+            int sample = 1;
+            int maxSide = Math.max(o.outWidth, o.outHeight);
+            while (maxSide / sample > 2400) sample *= 2;
+            BitmapFactory.Options d = new BitmapFactory.Options();
+            d.inSampleSize = sample;
+            Bitmap bm = BitmapFactory.decodeByteArray(raw, 0, raw.length, d);
+            if (bm == null) return null;
+
+            int orientation = ExifInterface.ORIENTATION_NORMAL;
+            try {
+                ExifInterface exif = new ExifInterface(new ByteArrayInputStream(raw));
+                orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL);
+            } catch (Exception ignored) {
+            }
+            Matrix m = new Matrix();
+            switch (orientation) {
+                case ExifInterface.ORIENTATION_ROTATE_90: m.postRotate(90); break;
+                case ExifInterface.ORIENTATION_ROTATE_180: m.postRotate(180); break;
+                case ExifInterface.ORIENTATION_ROTATE_270: m.postRotate(270); break;
+                case ExifInterface.ORIENTATION_FLIP_HORIZONTAL: m.postScale(-1, 1); break;
+                case ExifInterface.ORIENTATION_FLIP_VERTICAL: m.postScale(1, -1); break;
+                case ExifInterface.ORIENTATION_TRANSPOSE:
+                    m.postRotate(90); m.postScale(-1, 1); break;
+                case ExifInterface.ORIENTATION_TRANSVERSE:
+                    m.postRotate(270); m.postScale(-1, 1); break;
+            }
+            if (!m.isIdentity()) {
+                Bitmap rotated = Bitmap.createBitmap(bm, 0, 0, bm.getWidth(),
+                        bm.getHeight(), m, true);
+                if (rotated != bm) bm.recycle();
+                bm = rotated;
+            }
+            return bm;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private File saveToCache(String url, byte[] data, String type) throws Exception {
+        String name = fileNameFromUrl(url);
+        if (data != null && data.length >= 4
+                && data[0] == '%' && data[1] == 'P' && data[2] == 'D' && data[3] == 'F'
+                && !name.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+            name += ".pdf";
+        } else {
+            String ext = fileTypeExt(type);
+            if (!ext.isEmpty() && !name.toLowerCase(Locale.ROOT).endsWith("." + ext)) {
+                name += "." + ext;
+            }
+        }
+        File f = new File(getCacheDir(), name);
+        java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+        out.write(data);
+        out.close();
+        return f;
+    }
+
     private void previewFile(final String url) {
-        String low = url == null ? "" : url.toLowerCase(Locale.ROOT);
-        if (low.contains(".pdf") || low.contains(".doc") || low.contains(".xls")
-                || low.contains(".ppt")) {
-            downloadAndOpen(url);
+        previewFile(url, "");
+    }
+
+    private void previewFile(final String url, final String type) {
+        if (url == null || url.trim().isEmpty()) {
+            toast("Нет ссылки на файл");
             return;
         }
+        String low = url.toLowerCase(Locale.ROOT);
+        if (isImageType(type) || isImageUrl(low)) {
+            showImageFile(url, type);
+            return;
+        }
+        if (isOfficeType(type) || low.contains(".pdf") || low.contains(".doc")
+                || low.contains(".xls") || low.contains(".ppt")) {
+            downloadAndOpen(url, type);
+            return;
+        }
+        if (isSchoolFileUrl(url)) {
+            showImageFile(url, type);
+            return;
+        }
+        openWebPreview(url);
+    }
+
+    /**
+     * Картинки МЭШ отдаёт только с Authorization, поэтому WebView их не
+     * видит (чёрный экран). Качаем тем же клиентом, что и PDF, и показываем
+     * своим просмотрщиком с масштабом.
+     */
+    private void showImageFile(final String url) {
+        showImageFile(url, "");
+    }
+
+    private void showImageFile(final String url, final String type) {
         final Dialog d = new Dialog(this);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
@@ -8134,7 +8418,109 @@ public final class MainActivity extends Activity {
         head.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
         root.addView(head);
 
+        final FrameLayout body = new FrameLayout(this);
+        final LinearLayout loading = new LinearLayout(this);
+        loading.setOrientation(LinearLayout.VERTICAL);
+        loading.setGravity(Gravity.CENTER);
+        loading.addView(new ProgressBar(this));
+        TextView tip = tv("Загружаю…", 13, MUTED, false);
+        tip.setPadding(0, dp(10), 0, 0);
+        loading.addView(tip);
+        body.addView(loading, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(body, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        d.setContentView(root);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(BG));
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                    (int) (getResources().getDisplayMetrics().heightPixels * 0.92f));
+        }
+        d.show();
+        if (exec.isShutdown()) {
+            d.dismiss();
+            return;
+        }
+        exec.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    byte[] data = Api.fromCookies().download(url);
+                    final Bitmap bmp = decodeImage(data);
+                    if (bmp == null && looksLikeText(data)) {
+                        throw new Exception("МЭШ вернул не картинку");
+                    }
+                    final File other = bmp == null ? saveToCache(url, data, type) : null;
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            if (!d.isShowing()) return;
+                            if (bmp != null) {
+                                body.removeAllViews();
+                                ZoomImageView iv = new ZoomImageView(MainActivity.this);
+                                iv.setImageBitmap(bmp);
+                                body.addView(iv, new FrameLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.MATCH_PARENT));
+                                return;
+                            }
+                            d.dismiss();
+                            if (other != null) openDownloaded(other);
+                        }
+                    });
+                } catch (final Exception e) {
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            if (!d.isShowing()) return;
+                            body.removeAllViews();
+                            LinearLayout box = new LinearLayout(MainActivity.this);
+                            box.setOrientation(LinearLayout.VERTICAL);
+                            box.setGravity(Gravity.CENTER);
+                            box.setPadding(dp(24), dp(24), dp(24), dp(24));
+                            box.addView(tv("Не удалось открыть файл", 15, TEXT, true));
+                            TextView msg = tv(String.valueOf(e.getMessage()),
+                                    13, MUTED, false);
+                            msg.setGravity(Gravity.CENTER);
+                            msg.setPadding(0, dp(8), 0, 0);
+                            msg.setTextIsSelectable(true);
+                            box.addView(msg);
+                            body.addView(box, new FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT));
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    /** Веб-страница из материалов (не файл) — в WebView с сессией МЭШ. */
+    private void openWebPreview(final String url) {
+        final Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(dp(16), dp(10), dp(8), dp(10));
+        head.addView(tv("Файл работы", 16, TEXT, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView close = icon(R.drawable.ic_close, MUTED, 20);
+        close.setPadding(dp(10), dp(10), dp(10), dp(10));
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        head.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        root.addView(head);
+
+        syncWebViewCookies();
         final WebView web = new WebView(this);
+        web.setBackgroundColor(BG);
         CookieManager.getInstance().setAcceptCookie(true);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(false);
@@ -8143,7 +8529,14 @@ public final class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         web.setWebViewClient(new WebViewClient());
-        web.loadUrl(url);
+        Map<String, String> headers = new LinkedHashMap<>();
+        if (url.startsWith(Api.BASE + "/")) {
+            String tok = Cookies.token();
+            if (tok != null && !tok.isEmpty()) {
+                headers.put("Authorization", "Bearer " + tok);
+            }
+        }
+        web.loadUrl(url, headers);
         root.addView(web, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -8168,16 +8561,15 @@ public final class MainActivity extends Activity {
 
     // ------------------------------------------------------------- ЦДЗ
 
-    /** Переносит cookies сессии в CookieManager перед открытием задания. */
+    /**
+     * Cookies уже лежат в CookieManager (в том числе после входа/refresh).
+     * Не переклеиваем их host-only копиями: иначе к одному и тому же
+     * запросу уходят и host-only, и Domain=.mos.ru варианты, и заголовок
+     * Cookie может перевалить за лимит МЭШ в 8192 символа.
+     */
     private void syncWebViewCookies() {
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
-        for (Map.Entry<String, String> e : Cookies.map().entrySet()) {
-            String v = e.getValue();
-            if (v == null || v.isEmpty()) continue;
-            cm.setCookie("https://school.mos.ru/",
-                    e.getKey() + "=" + v + "; Path=/; Secure");
-        }
         cm.flush();
     }
 
@@ -9048,7 +9440,12 @@ public final class MainActivity extends Activity {
                         + "их после перезапуска, а новый aupd_token из "
                         + "ответов МЭШ (Set-Cookie) сразу пускается в дело. "
                         + "В карточке сессии видно, до какого времени она "
-                        + "действует.")
+                        + "действует.\n\n"
+                        + "2.30: сессия продлевается сама по cookies входа "
+                        + "и больше не ломает страницу входа. School- и "
+                        + "login-cookies снова хранятся раздельно: заголовок "
+                        + "Cookie не перерастает лимит МЭШ в 8192 символа, "
+                        + "а старые дубли убираются один раз при обновлении.")
                 .setPositiveButton("Понятно", null)
                 .show();
     }
@@ -9236,6 +9633,7 @@ public final class MainActivity extends Activity {
                         Api api = Api.fromCookies();
                         api.profile();
                         CookieManager.getInstance().flush();
+                        Cookies.save();
                         ui.post(new Runnable() {
                             @Override public void run() {
                                 verifying = false;

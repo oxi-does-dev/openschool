@@ -50,6 +50,10 @@ public class NotifyJob extends JobService {
     private void check(Context c) throws Exception {
         if (!Notify.enabled(c)) return;
 
+        // Job может разбудить процесс без Activity: возвращаем cookies из
+        // приватной копии, иначе сессию нечем будет продлить.
+        Cookies.restore(c);
+
         String to = iso(new Date());
         Api api = Api.fromCookies();
 
