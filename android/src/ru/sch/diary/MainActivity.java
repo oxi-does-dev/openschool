@@ -106,58 +106,57 @@ public final class MainActivity extends Activity {
     private boolean darkTheme;
 
     private static final int[] SUBJECT_COLORS_LIGHT = {
-            0xFF34577D, 0xFF2F6B4F, 0xFF9A6A22, 0xFF6F4A75,
-            0xFF2F6B6B, 0xFF9A4A5E, 0xFF9A5A32
+            0xFF5E81AC, 0xFF6E8B67, 0xFFA67C2E, 0xFF856E87, 0xFF6D8C90, 0xFF976A5F, 0xFF81A1C1
     };
 
     private static final int[] SUBJECT_COLORS_DARK = {
-            0xFF8FB0D4, 0xFF85B394, 0xFFD6A960, 0xFFB79BC4,
-            0xFF7FB8B8, 0xFFD0919F, 0xFFC99A72
+            0xFF88C0D0, 0xFFA3BE8C, 0xFFEBCB8B, 0xFFB48EAD, 0xFF8FBCBB, 0xFFD08770, 0xFF81A1C1
     };
 
     private void applyPalette(boolean dark) {
         darkTheme = dark;
+        // OxiEcosystem: Nord (см. OxiEcosystem/DESIGN.md)
         if (dark) {
-            BG = 0xFF171613;
-            SURFACE = 0xFF201E1A;
-            SURFACE2 = 0xFF2A2721;
-            TEXT = 0xFFEAE3D5;
-            MUTED = 0xFFA79D8B;
-            ACCENT = 0xFF8FB0D4;
-            ACCENT2 = 0xFF8FB0D4;
-            ACCENT_SOFT = 0x2A8FB0D4;
-            GREEN = 0xFF85B394;
-            AMBER = 0xFFD6A960;
-            RED = 0xFFD9827A;
-            DIVIDER = 0xFF35312A;
-            STROKE = 0xFF3E392F;
-            RULE = 0xFF4A4438;
-            CURRENT = 0xFF2C2A20;
-            MARK4 = 0xFFA8C98A;
-            ERR_BG = 0xFF33211D;
-            ERR_STROKE = 0xFF5A3A31;
-            ON_ACCENT = 0xFF171613;
+            BG = 0xFF2E3440;
+            SURFACE = 0xFF3B4252;
+            SURFACE2 = 0xFF434C5E;
+            TEXT = 0xFFECEFF4;
+            MUTED = 0xFFD8DEE9;
+            ACCENT = 0xFF88C0D0;
+            ACCENT2 = 0xFF88C0D0;
+            ACCENT_SOFT = 0x2A88C0D0;
+            GREEN = 0xFFA3BE8C;
+            AMBER = 0xFFEBCB8B;
+            RED = 0xFFBF616A;
+            DIVIDER = 0xFF434C5E;
+            STROKE = 0xFF4C566A;
+            RULE = 0xFF4C566A;
+            CURRENT = 0xFF434C5E;
+            MARK4 = 0xFF8FBCBB;
+            ERR_BG = 0xFF483C47;
+            ERR_STROKE = 0xFFBF616A;
+            ON_ACCENT = 0xFF2E3440;
             SUBJECT_COLORS = SUBJECT_COLORS_DARK;
         } else {
-            BG = 0xFFF5EFE2;
-            SURFACE = 0xFFFFFCF4;
-            SURFACE2 = 0xFFEDE5D3;
-            TEXT = 0xFF2B2A26;
-            MUTED = 0xFF7A7365;
-            ACCENT = 0xFF34577D;
-            ACCENT2 = 0xFF34577D;
-            ACCENT_SOFT = 0x1A34577D;
-            GREEN = 0xFF2F6B4F;
-            AMBER = 0xFF9A6A22;
-            RED = 0xFFB0403A;
-            DIVIDER = 0xFFD9CEB8;
-            STROKE = 0xFFD3C7AE;
-            RULE = 0xFFC9BDA6;
-            CURRENT = 0xFFFFF8E6;
-            MARK4 = 0xFF4E7A3A;
-            ERR_BG = 0xFFF7E7E2;
-            ERR_STROKE = 0xFFD9B3A8;
-            ON_ACCENT = 0xFFFFFFFF;
+            BG = 0xFFECEFF4;
+            SURFACE = 0xFFE5E9F0;
+            SURFACE2 = 0xFFD8DEE9;
+            TEXT = 0xFF2E3440;
+            MUTED = 0xFF4C566A;
+            ACCENT = 0xFF5E81AC;
+            ACCENT2 = 0xFF5E81AC;
+            ACCENT_SOFT = 0x1A5E81AC;
+            GREEN = 0xFF6E8B67;
+            AMBER = 0xFFA67C2E;
+            RED = 0xFFBF616A;
+            DIVIDER = 0xFFD8DEE9;
+            STROKE = 0xFFAEB8C8;
+            RULE = 0xFF4C566A;
+            CURRENT = 0xFFE5E9F0;
+            MARK4 = 0xFF6D8C90;
+            ERR_BG = 0xFFE6DFE3;
+            ERR_STROKE = 0xFFBF616A;
+            ON_ACCENT = 0xFFECEFF4;
             SUBJECT_COLORS = SUBJECT_COLORS_LIGHT;
         }
     }
@@ -6912,7 +6911,7 @@ public final class MainActivity extends Activity {
     private GradientDrawable roundBg(int color, int radiusDp, int strokeColor) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
-        g.setCornerRadius(dp(radiusDp));
+        g.setCornerRadius(0); // OxiEcosystem: No-round
         if (strokeColor != 0) g.setStroke(dp(1), strokeColor);
         return g;
     }

@@ -130,3 +130,7 @@ sch.py              точка входа Python-версии
   `.gitignore`;
 - если вы публикуете свой APK, используйте собственный ключ подписи и не
   коммитьте его.
+
+## OxiEcosystem
+
+Стиль — **Nord + No-round** (`oxi-does-dev/OxiEcosystem`, DESIGN.md там же): палитра Nord, радиусы 0. См. OxiEcosystem/README.md в Projex для карты экосистемы (oxide ↔ rocksy-shell ↔ openschool ↔ xiboard).

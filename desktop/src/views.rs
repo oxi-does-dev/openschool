@@ -15,7 +15,7 @@ pub fn card<R>(ui: &mut Ui, p: &Palette, add: impl FnOnce(&mut Ui) -> R) -> egui
     egui::Frame::NONE
         .fill(p.surface)
         .stroke(Stroke::new(1.0, p.stroke))
-        .corner_radius(CornerRadius::same(3))
+        .corner_radius(CornerRadius::ZERO)
         .inner_margin(Margin::symmetric(13, 10))
         .show(ui, |ui| {
             // карточка всегда во всю ширину колонки, даже если текста мало
@@ -45,7 +45,7 @@ fn caps(ui: &mut Ui, p: &Palette, text: &str) {
 pub fn chip(ui: &mut Ui, text: &str, fg: Color32, bg: Color32) -> Response {
     egui::Frame::NONE
         .fill(bg)
-        .corner_radius(CornerRadius::same(3))
+        .corner_radius(CornerRadius::ZERO)
         .inner_margin(Margin::symmetric(7, 3))
         .show(ui, |ui| {
             ui.label(RichText::new(text).size(11.0).color(fg));
@@ -64,7 +64,7 @@ fn seg(ui: &mut Ui, p: &Palette, selected: bool, text: &str) -> Response {
         1.0,
         if selected { p.accent } else { p.stroke },
     ))
-    .corner_radius(CornerRadius::same(3))
+    .corner_radius(CornerRadius::ZERO)
     .min_size(Vec2::new(0.0, 28.0));
     ui.add(button)
 }
@@ -126,7 +126,7 @@ fn failure(ui: &mut Ui, p: &Palette, text: &str, retry: impl FnOnce() -> bool) {
                 Color32::from_rgb(0xD9, 0xB3, 0xA8)
             },
         ))
-        .corner_radius(CornerRadius::same(3))
+        .corner_radius(CornerRadius::ZERO)
         .inner_margin(Margin::symmetric(13, 11))
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
@@ -225,7 +225,7 @@ fn nav_item(ui: &mut Ui, p: &Palette, label: &str, selected: bool) -> Response {
     if selected || resp.hovered() {
         ui.painter().rect_filled(
             rect,
-            CornerRadius::same(3),
+            CornerRadius::ZERO,
             if selected { p.surface2 } else { p.current },
         );
     }
@@ -234,7 +234,7 @@ fn nav_item(ui: &mut Ui, p: &Palette, label: &str, selected: bool) -> Response {
             rect.left_top() + Vec2::new(0.0, 8.0),
             Vec2::new(2.0, 18.0),
         );
-        ui.painter().rect_filled(bar, CornerRadius::same(1), p.accent);
+        ui.painter().rect_filled(bar, CornerRadius::ZERO, p.accent);
     }
     ui.painter().text(
         rect.left_center() + Vec2::new(12.0, 0.0),
@@ -274,7 +274,7 @@ pub fn day(app: &mut App, ui: &mut Ui, p: &Palette, ctx: &egui::Context) {
                 egui::Button::new(RichText::new("Сегодня").size(12.0).color(p.accent))
                     .fill(p.accent_soft)
                     .stroke(Stroke::new(1.0, p.accent))
-                    .corner_radius(CornerRadius::same(3)),
+                    .corner_radius(CornerRadius::ZERO),
             )
             .clicked()
         {
@@ -320,15 +320,15 @@ fn day_strip(app: &mut App, ui: &mut Ui, p: &Palette, ctx: &egui::Context, date:
         let selected = d == date;
         let is_today = d == today;
         if selected {
-            painter.rect_filled(cell.shrink(2.0), CornerRadius::same(3), p.current);
+            painter.rect_filled(cell.shrink(2.0), CornerRadius::ZERO, p.current);
             painter.rect_stroke(
                 cell.shrink(2.0),
-                CornerRadius::same(3),
+                CornerRadius::ZERO,
                 Stroke::new(1.0, p.accent),
                 StrokeKind::Inside,
             );
         } else if resp.hovered() {
-            painter.rect_filled(cell.shrink(2.0), CornerRadius::same(3), p.current);
+            painter.rect_filled(cell.shrink(2.0), CornerRadius::ZERO, p.current);
         }
         painter.text(
             cell.center_top() + Vec2::new(0.0, 7.0),
@@ -508,7 +508,7 @@ fn lesson_card(ui: &mut Ui, p: &Palette, l: &Lesson) -> bool {
     if resp.hovered() {
         ui.painter().rect_stroke(
             inner.response.rect,
-            CornerRadius::same(3),
+            CornerRadius::ZERO,
             Stroke::new(1.0, p.accent),
             StrokeKind::Inside,
         );
@@ -520,10 +520,10 @@ fn mark_chip(ui: &mut Ui, p: &Palette, value: &str, size: f32) {
     let color = grade_color(p, value);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(size, size), Sense::hover());
     ui.painter()
-        .rect_filled(rect, CornerRadius::same(2), p.surface2);
+        .rect_filled(rect, CornerRadius::ZERO, p.surface2);
     ui.painter().rect_stroke(
         rect,
-        CornerRadius::same(2),
+        CornerRadius::ZERO,
         Stroke::new(1.0, p.stroke),
         StrokeKind::Inside,
     );
@@ -626,7 +626,7 @@ fn hw_card(ui: &mut Ui, p: &Palette, h: &Homework, full: bool, track_done: bool)
     if resp.hovered() {
         ui.painter().rect_stroke(
             inner.response.rect,
-            CornerRadius::same(3),
+            CornerRadius::ZERO,
             Stroke::new(1.0, p.accent),
             StrokeKind::Inside,
         );
@@ -657,7 +657,7 @@ pub fn week(app: &mut App, ui: &mut Ui, p: &Palette, ctx: &egui::Context) {
                 egui::Button::new(RichText::new("Эта неделя").size(12.0).color(p.accent))
                     .fill(p.accent_soft)
                     .stroke(Stroke::new(1.0, p.accent))
-                    .corner_radius(CornerRadius::same(3)),
+                    .corner_radius(CornerRadius::ZERO),
             )
             .clicked()
         {
@@ -839,7 +839,7 @@ fn load_strip(ui: &mut Ui, p: &Palette, days: &[Day], max_lessons: usize) {
             egui::pos2(cx - 6.0, bottom - h),
             egui::pos2(cx + 6.0, bottom),
         );
-        painter.rect_filled(bar, CornerRadius::same(2), if is_today { p.accent } else { p.rule });
+        painter.rect_filled(bar, CornerRadius::ZERO, if is_today { p.accent } else { p.rule });
         if d.lessons.iter().any(|l| l.is_control()) {
             painter.circle_filled(egui::pos2(cx, bar.top() - 4.0), 2.0, p.red);
         }
@@ -1224,7 +1224,7 @@ fn mark_row(ui: &mut Ui, p: &Palette, m: &Mark, show_date: bool) -> bool {
     if resp.hovered() {
         ui.painter().rect_stroke(
             inner.response.rect,
-            CornerRadius::same(3),
+            CornerRadius::ZERO,
             Stroke::new(1.0, p.accent),
             StrokeKind::Inside,
         );
@@ -1363,7 +1363,7 @@ fn marks_by_subject(app: &mut App, ui: &mut Ui, p: &Palette, ctx: &egui::Context
                 if resp.hovered() {
                     ui.painter().rect_stroke(
                         inner.response.rect,
-                        CornerRadius::same(3),
+                        CornerRadius::ZERO,
                         Stroke::new(1.0, p.accent),
                         StrokeKind::Inside,
                     );
@@ -1653,7 +1653,7 @@ fn search_row(ui: &mut Ui, p: &Palette, hit: &SearchHit) -> bool {
     if resp.hovered() {
         ui.painter().rect_stroke(
             inner.response.rect,
-            CornerRadius::same(3),
+            CornerRadius::ZERO,
             Stroke::new(1.0, p.accent),
             StrokeKind::Inside,
         );
@@ -2309,7 +2309,7 @@ pub fn mark_details(app: &App, ui: &mut Ui, p: &Palette, m: &Mark) {
                             Vec2::new(240.0 * *count as f32 / max as f32, 8.0),
                             Sense::hover(),
                         );
-                        ui.painter().rect_filled(bar, CornerRadius::same(2), p.rule);
+                        ui.painter().rect_filled(bar, CornerRadius::ZERO, p.rule);
                         let label = if *percent > 0 {
                             format!("{} чел. · {}%", count, percent)
                         } else {

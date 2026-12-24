@@ -3,19 +3,19 @@
 
   var CSS = [
     ':root{',
-    '  --sch-bg:#F5EFE2; --sch-surface:#FFFCF4; --sch-ink:#2B2A26;',
-    '  --sch-muted:#7A7365; --sch-accent:#34577D; --sch-line:#D3C7AE;',
+    '  --sch-bg:#ECEFF4; --sch-surface:#E5E9F0; --sch-ink:#2E3440;',
+    '  --sch-muted:#4C566A; --sch-accent:#5E81AC; --sch-line:#AEB8C8;',
     '}',
-    'html,body{background:#F5EFE2 !important;background-image:none !important;}',
-    'body{color:#2B2A26 !important;',
+    'html,body{background:#ECEFF4 !important;background-image:none !important;}',
+    'body{color:#2E3440 !important;',
     '  font-family:"PT Serif",Georgia,"Times New Roman",serif !important;}',
     'h1,h2,h3,h4,h5,h6{font-family:"PT Serif",Georgia,serif !important;}',
     'button,input,select,textarea{',
     '  font-family:"Golos Text",Arial,sans-serif !important;',
     '  border-radius:3px !important;box-shadow:none !important;}',
-    'a{color:#34577D !important;}',
+    'a{color:#5E81AC !important;}',
     'button,[role="button"]{border-radius:3px !important;box-shadow:none !important;}',
-    '::selection{background:#D9CEB8;color:#2B2A26;}'
+    '::selection{background:#D8DEE9;color:#2E3440;}'
   ].join('\n');
 
   // Что мы сами записали в inline-стили: нужно, чтобы вернуть исходное
@@ -127,23 +127,23 @@
 
     if (cs.backgroundImage && cs.backgroundImage.indexOf('gradient') >= 0) {
       setProp(el, 'background-image', 'none');
-      setProp(el, 'background-color', '#34577D');
+      setProp(el, 'background-color', '#5E81AC');
       if (r.height > 56) {
-        setProp(el, 'color', '#FFFCF4');
+        setProp(el, 'color', '#E5E9F0');
       }
     }
 
     var c = parseColor(cs.backgroundColor);
     if (c && c.a > 0.4) {
       if (c.s > 0.25 && c.l > 0.2 && c.l < 0.8 && c.h >= 200 && c.h <= 285) {
-        setProp(el, 'background-color', '#34577D');
+        setProp(el, 'background-color', '#5E81AC');
         setProp(el, 'background-image', 'none');
       } else if (c.s > 0.12 && c.l > 0.85 && c.l <= 0.97 && c.h >= 200 && c.h <= 290) {
-        setProp(el, 'background-color', '#EDE5D3');
+        setProp(el, 'background-color', '#D8DEE9');
         setProp(el, 'background-image', 'none');
       } else if (c.l > 0.93 && big) {
-        setProp(el, 'background-color', '#FFFCF4');
-        setProp(el, 'border', '1px solid #D3C7AE');
+        setProp(el, 'background-color', '#E5E9F0');
+        setProp(el, 'border', '1px solid #AEB8C8');
       }
     }
 
@@ -158,7 +158,7 @@
     // текст читаемым на бумаге.
     var fg = parseColor(cs.color);
     if (fg && fg.l > 0.8 && bgIsLight(el)) {
-      setProp(el, 'color', '#7A7365');
+      setProp(el, 'color', '#4C566A');
     }
   }
 

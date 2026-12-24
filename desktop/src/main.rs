@@ -655,7 +655,7 @@ impl eframe::App for App {
                 egui::Frame::NONE
                     .fill(p.surface)
                     .stroke(egui::Stroke::new(1.0, p.stroke))
-                    .corner_radius(egui::CornerRadius::same(4))
+                    .corner_radius(egui::CornerRadius::ZERO)
                     .inner_margin(egui::Margin::same(16)),
             )
             .show(ctx, |ui| views::subject_window(self, ui, &p, ctx));
@@ -682,7 +682,7 @@ impl eframe::App for App {
                     egui::Frame::NONE
                         .fill(p.surface)
                         .stroke(egui::Stroke::new(1.0, p.stroke))
-                        .corner_radius(egui::CornerRadius::same(4))
+                        .corner_radius(egui::CornerRadius::ZERO)
                         .inner_margin(egui::Margin::same(16)),
                 )
                 .show(ctx, |ui| match &d {
