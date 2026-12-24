@@ -8000,8 +8000,13 @@ public final class MainActivity extends Activity {
     }
 
     private void openDownloaded(File f) {
-        if (f.getName().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+        String lowName = f.getName().toLowerCase(Locale.ROOT);
+        if (lowName.endsWith(".pdf")) {
             showPdf(f);
+            return;
+        }
+        if (lowName.endsWith(".docx")) {
+            showDocx(f);
             return;
         }
         Uri uri = new Uri.Builder().scheme("content")
@@ -8024,26 +8029,66 @@ public final class MainActivity extends Activity {
     // Раньше здесь был только тост «не нашлось приложения» — тупик:
     // файл скачан в кэш, а достать его нечем. Теперь можно отправить
     // файл себе (Telegram, почта) или сохранить в «Загрузки».
+    // Кнопки рисуем сами, а не через setItems: на некоторых прошивках
+    // список в AlertDialog с сообщением не отображается и остаётся
+    // только «Отмена».
     private void showNoViewerDialog(final File f, final Uri uri) {
         String ext = "";
         int dot = f.getName().lastIndexOf('.');
         if (dot >= 0) ext = f.getName().substring(dot);
-        new AlertDialog.Builder(this)
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(4), dp(22), dp(0));
+
+        TextView msg = tv(f.getName() + "\n\nФайл скачан, но открыть его на "
+                + "этом телефоне нечем. Можно отправить его себе или "
+                + "сохранить в «Загрузки».", 14, TEXT, false);
+        msg.setLineSpacing(dp(3), 1f);
+        msg.setPadding(0, 0, 0, dp(14));
+        box.addView(msg);
+
+        final TextView share = dialogAction("Поделиться файлом", true);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.bottomMargin = dp(8);
+        box.addView(share, slp);
+
+        final TextView save = dialogAction("Сохранить в «Загрузки»", false);
+        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        vlp.bottomMargin = dp(4);
+        box.addView(save, vlp);
+
+        final AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Нет приложения для " + (ext.isEmpty() ? "файла" : ext))
-                .setMessage(f.getName() + "\n\nФайл скачан, но открыть его на "
-                        + "этом телефоне нечем. Можно отправить его себе или "
-                        + "сохранить в «Загрузки».")
-                .setItems(new String[]{"Поделиться файлом",
-                        "Сохранить в «Загрузки»"},
-                        new DialogInterface.OnClickListener() {
-                            @Override public void onClick(
-                                    DialogInterface dialog, int which) {
-                                if (which == 0) shareFile(f, uri);
-                                else saveToDownloads(f);
-                            }
-                        })
-                .setNegativeButton("Отмена", null)
-                .show();
+                .setView(box)
+                .setNegativeButton("Закрыть", null)
+                .create();
+        share.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dialog.dismiss();
+                shareFile(f, uri);
+            }
+        });
+        save.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dialog.dismiss();
+                saveToDownloads(f);
+            }
+        });
+        dialog.show();
+    }
+
+    private TextView dialogAction(String label, boolean primary) {
+        TextView t = tv(label, 14, primary ? accentInk() : TEXT, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(14), dp(12), dp(14), dp(12));
+        t.setBackground(primary ? accentRipple(RADIUS_CARD)
+                : rippleBg(SURFACE2, RADIUS_CARD, STROKE));
+        t.setClickable(true);
+        return t;
     }
 
     private void shareFile(File f, Uri uri) {
@@ -8096,6 +8141,122 @@ public final class MainActivity extends Activity {
                         : "Сохранено в «Загрузки»: " + f.getName();
                 ui.post(new Runnable() {
                     @Override public void run() { toast(msg); }
+                });
+            }
+        });
+    }
+
+    /**
+     * Встроенный просмотр .docx: без офисного приложения и без сети.
+     * Текст документа показывается в том же полноэкранном окне, что и PDF;
+     * внизу всегда можно поделиться файлом или сохранить его в «Загрузки».
+     */
+    private void showDocx(final File file) {
+        final Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(dp(16), dp(10), dp(8), dp(10));
+        TextView title = tv(file.getName(), 15, TEXT, true);
+        title.setMaxLines(1);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        head.addView(title, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView close = icon(R.drawable.ic_close, MUTED, 20);
+        close.setPadding(dp(10), dp(10), dp(10), dp(10));
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        head.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        root.addView(head);
+
+        View line = new View(this);
+        line.setBackgroundColor(DIVIDER);
+        root.addView(line, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        final TextView body = tv("Читаю документ…", 14, MUTED, false);
+        body.setPadding(dp(16), dp(14), dp(16), dp(20));
+        body.setLineSpacing(dp(4), 1f);
+        scroll.addView(body, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        View footLine = new View(this);
+        footLine.setBackgroundColor(DIVIDER);
+        root.addView(footLine, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setPadding(dp(12), dp(10), dp(12), dp(12));
+        final Uri uri = new Uri.Builder().scheme("content")
+                .authority(SchFilesProvider.AUTHORITY)
+                .appendPath(file.getName()).build();
+        TextView share = dialogAction("Поделиться", false);
+        share.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { shareFile(file, uri); }
+        });
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        footer.addView(share, flp);
+        TextView save = dialogAction("В «Загрузки»", false);
+        save.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { saveToDownloads(file); }
+        });
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        slp.leftMargin = dp(8);
+        footer.addView(save, slp);
+        root.addView(footer);
+
+        d.setContentView(root);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(BG));
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
+        }
+        d.show();
+
+        if (exec.isShutdown()) return;
+        exec.execute(new Runnable() {
+            @Override public void run() {
+                String text = null;
+                String error = null;
+                try {
+                    text = DocxText.extract(file);
+                } catch (Exception e) {
+                    error = e.getMessage() == null ? e.toString() : e.getMessage();
+                }
+                final String shown = text;
+                final String err = error;
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        if (!d.isShowing()) return;
+                        if (shown != null) {
+                            body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                            body.setTextColor(TEXT);
+                            body.setText(shown);
+                            body.setTextIsSelectable(true);
+                        } else {
+                            body.setTextColor(MUTED);
+                            body.setText("Не удалось показать документ"
+                                    + (err == null || err.isEmpty() ? "" : ": " + err)
+                                    + ".\n\nФайл можно открыть в другом приложении "
+                                    + "через «Поделиться» или сохранить в «Загрузки».");
+                        }
+                    }
                 });
             }
         });
